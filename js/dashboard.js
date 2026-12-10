@@ -26,6 +26,13 @@ function isSameLeaderboardUser(entry = {}, selfMeta = {}) {
     return sameUid || sameUser || sameEmail;
 }
 
+function isRealAccountEntry(entry = {}) {
+    const uid = normalizeIdValue(entry.uid || entry.id);
+    if (!uid) return false;
+    if (uid.startsWith('demo_') || uid.startsWith('local_')) return false;
+    return true;
+}
+
 function syncHeaderAvatar() {
     const avatarImg = document.getElementById('header-avatar-img');
     const avatarFallback = document.getElementById('header-avatar-fallback');
@@ -78,7 +85,7 @@ async function syncMyXpToPublicLeaderboard() {
     const level = Number(state.level || Math.floor(xp / 50) + 1);
     const streak = Number(state.streak || 1);
     const emailStr = typeof state.currentUser.email === 'string' ? state.currentUser.email : '';
-    const fallbackName = emailStr.includes('@') ? emailStr.split('@')[0] : 'Khair';
+    const fallbackName = emailStr.includes('@') ? emailStr.split('@')[0] : 'Explorer';
     const nickname = state.currentUser.nickname || state.currentUser.username || fallbackName;
     const username = state.currentUser.username || fallbackName;
     const title = state.activeTitle || state.currentUser.activeTitle || 'Seedling Starter';
@@ -109,51 +116,59 @@ async function syncMyXpToPublicLeaderboard() {
     }
 }
 
+function addDocToLeaderboardMap(usersMap, docId, d = {}) {
+    const uid = normalizeIdValue(d.uid || docId);
+    if (!uid || uid.startsWith('demo_') || uid.startsWith('local_')) return;
+
+    const username = d.username || 'player';
+    const key = uid || normalizeUsernameValue(username);
+    if (!key) return;
+
+    const xp = Number(d.xp || 0);
+    const existing = usersMap.get(key);
+    usersMap.set(key, {
+        uid,
+        username,
+        nickname: d.nickname || existing?.nickname || username || 'Explorer',
+        title: d.activeTitle || d.title || existing?.title || 'Seedling Starter',
+        xp: Number.isFinite(xp) ? xp : Number(existing?.xp || 0),
+        level: Number(d.level || Math.floor((Number.isFinite(xp) ? xp : 0) / 50) + 1)
+    });
+}
+
 async function refreshOverallUsersFromFirestore() {
-    if (typeof isFirebaseConfigured === 'undefined' || !isFirebaseConfigured || !firebaseDb) return;
+    if (typeof isFirebaseConfigured === 'undefined' || !isFirebaseConfigured || !firebaseDb) {
+        state.overallUsers = [];
+        renderLeaderboard();
+        return;
+    }
+
+    const usersMap = new Map();
 
     try {
-        const snap = await firebaseDb.collection('publicProfiles').get();
-        const usersMap = new Map();
-
-        (Array.isArray(state.overallUsers) ? state.overallUsers : []).forEach((u) => {
-            if (!u) return;
-            const key = normalizeIdValue(u.uid || u.id) || normalizeUsernameValue(u.username);
-            if (key) {
-                usersMap.set(key, {
-                    uid: normalizeIdValue(u.uid || u.id),
-                    username: u.username || '',
-                    nickname: u.nickname || u.username || 'Explorer',
-                    title: u.activeTitle || u.title || 'Seedling Starter',
-                    xp: Number(u.xp || 0),
-                    level: Number(u.level || Math.floor(Number(u.xp || 0) / 50) + 1)
-                });
-            }
-        });
-
-        snap.forEach((doc) => {
-            const d = doc.data() || {};
-            const uid = normalizeIdValue(d.uid || doc.id);
-            const username = d.username || 'player';
-            const key = uid || normalizeUsernameValue(username);
-            if (!key) return;
-
-            const xp = Number(d.xp || 0);
-            usersMap.set(key, {
-                uid,
-                username,
-                nickname: d.nickname || username || 'Explorer',
-                title: d.activeTitle || d.title || 'Seedling Starter',
-                xp,
-                level: Number(d.level || Math.floor(xp / 50) + 1)
-            });
-        });
-
-        state.overallUsers = [...usersMap.values()];
-        renderLeaderboard();
+        const pubSnap = await firebaseDb.collection('publicProfiles').get();
+        pubSnap.forEach((doc) => addDocToLeaderboardMap(usersMap, doc.id, doc.data() || {}));
     } catch (err) {
-        console.warn('Could not load overall leaderboard users:', err);
+        console.warn('Could not load publicProfiles:', err);
     }
+
+    // Optional fallback if Firestore rules allow reading users docs
+    try {
+        const usersSnap = await firebaseDb.collection('users').get();
+        usersSnap.forEach((doc) => {
+            const d = doc.data() || {};
+            if (String(d.role || '').toLowerCase() === 'admin') return;
+            addDocToLeaderboardMap(usersMap, doc.id, d);
+        });
+    } catch (_) {
+        // Expected when users collection is restricted to owner/admin
+    }
+
+    state.overallUsers = [...usersMap.values()]
+        .sort((a, b) => Number(b.xp || 0) - Number(a.xp || 0))
+        .slice(0, 5);
+
+    renderLeaderboard();
 }
 
 function getLocalDateKey(dateObj = new Date()) {
@@ -534,7 +549,7 @@ function renderCharacters() {
     });
 }
 
-function renderLeaderboardRows(tbodyId, entries, emptyMessage = 'No players to display yet.', limit = 5) {
+function renderLeaderboardRows(tbodyId, entries, emptyMessage = 'No registered users yet.', limit = 5) {
     const container = document.getElementById(tbodyId);
     if (!container) return;
     container.innerHTML = '';
@@ -551,11 +566,11 @@ function renderLeaderboardRows(tbodyId, entries, emptyMessage = 'No players to d
         return;
     }
 
-    const sortedTop = [...safeEntries]
+    const topFive = [...safeEntries]
         .sort((a, b) => Number(b.xp || 0) - Number(a.xp || 0))
         .slice(0, limit);
 
-    sortedTop.forEach((user, index) => {
+    topFive.forEach((user, index) => {
         const row = document.createElement('tr');
         row.className = user.isSelf ? 'bg-emerald-50/70' : 'hover:bg-slate-50';
 
@@ -579,18 +594,13 @@ function renderLeaderboardRows(tbodyId, entries, emptyMessage = 'No players to d
         `;
         container.appendChild(row);
     });
-
-    const rows = container.querySelectorAll('tr');
-    for (let i = limit; i < rows.length; i++) {
-        rows[i].remove();
-    }
 }
 
 function getSelfLeaderboardEntry() {
     const cu = state.currentUser || {};
     const emailStr = typeof cu.email === 'string' ? cu.email : '';
-    const fallbackName = emailStr.includes('@') ? emailStr.split('@')[0] : 'Khair';
-    const nickname = cu.nickname || cu.username || fallbackName || 'Khair';
+    const fallbackName = emailStr.includes('@') ? emailStr.split('@')[0] : 'Explorer';
+    const nickname = cu.nickname || cu.username || fallbackName || 'Explorer';
     const liveXp = Number(state.xp ?? cu.xp ?? 0);
     const liveLevel = Number(state.level ?? Math.floor(liveXp / 50) + 1);
 
@@ -615,16 +625,42 @@ function renderLeaderboard() {
     };
 
     const overallList = Array.isArray(state.overallUsers) ? state.overallUsers : [];
-    const overallEntries = [
-        selfEntry,
-        ...overallList
-            .filter(u => u && !isSameLeaderboardUser(u, selfMeta))
-            .map(u => ({ ...u, isSelf: false }))
-    ];
-    renderLeaderboardRows('overall-leaderboard-body', overallEntries, 'No players to display yet.', 5);
+    const registeredMap = new Map();
+
+    overallList
+        .filter(u => u && isRealAccountEntry(u))
+        .forEach((u) => {
+            const isSelf = isSameLeaderboardUser(u, selfMeta);
+            const merged = isSelf
+                ? { ...u, ...selfEntry, isSelf: true }
+                : { ...u, isSelf: false };
+            const key = normalizeIdValue(merged.uid) || normalizeUsernameValue(merged.username);
+            if (key) {
+                registeredMap.set(key, merged);
+            }
+        });
+
+    if (state.currentUser && isRealAccountEntry(selfEntry)) {
+        const selfKey = normalizeIdValue(selfEntry.uid) || normalizeUsernameValue(selfEntry.username);
+        if (selfKey) {
+            registeredMap.set(selfKey, {
+                ...(registeredMap.get(selfKey) || {}),
+                ...selfEntry,
+                isSelf: true
+            });
+        }
+    }
+
+    const overallEntries = [...registeredMap.values()]
+        .sort((a, b) => Number(b.xp || 0) - Number(a.xp || 0))
+        .slice(0, 5);
+    renderLeaderboardRows('overall-leaderboard-body', overallEntries, 'No registered users yet.', 5);
 
     const friendsList = Array.isArray(state.friends) ? state.friends : [];
-    if (!friendsList.length) {
+    const realFriends = friendsList.filter(
+        f => f && isRealAccountEntry(f) && !isSameLeaderboardUser(f, selfMeta)
+    );
+    if (!realFriends.length) {
         renderLeaderboardRows(
             'friends-leaderboard-body',
             [],
@@ -636,11 +672,11 @@ function renderLeaderboard() {
 
     const friendsOnlyEntries = [
         selfEntry,
-        ...friendsList
-            .filter(f => f && !isSameLeaderboardUser(f, selfMeta))
-            .map(f => ({ ...f, isSelf: false }))
-    ];
-    renderLeaderboardRows('friends-leaderboard-body', friendsOnlyEntries, 'No players to display yet.', 5);
+        ...realFriends.map(f => ({ ...f, isSelf: false }))
+    ]
+        .sort((a, b) => Number(b.xp || 0) - Number(a.xp || 0))
+        .slice(0, 5);
+    renderLeaderboardRows('friends-leaderboard-body', friendsOnlyEntries, 'No registered users yet.', 5);
 }
 
 function switchTab(tabName) {

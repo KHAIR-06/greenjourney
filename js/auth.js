@@ -356,18 +356,20 @@ async function handleRegister(event) {
 
             await firebaseDb.collection('usernames').doc(usernameKey).set({ email, uid: cred.user.uid, username: rawUsername });
             await firebaseDb.collection('users').doc(cred.user.uid).set(profileData);
-            if (typeof syncPublicProfileFromState === 'function') {
-                await syncPublicProfileFromState({
-                    uid: cred.user.uid,
-                    username: rawUsername,
-                    nickname: rawUsername,
-                    xp: 0,
-                    level: 1,
-                    streak: 1,
-                    avatarUrl: '',
-                    activeTitle: 'Seedling Starter'
-                });
-            }
+            await firebaseDb.collection('publicProfiles').doc(cred.user.uid).set({
+                uid: cred.user.uid,
+                username: rawUsername,
+                usernameLower: usernameKey,
+                nickname: rawUsername,
+                avatarUrl: '',
+                activeTitle: 'Seedling Starter',
+                xp: 0,
+                level: 1,
+                streak: 1,
+                joinedAt,
+                updatedAt: joinedAt
+            }, { merge: true });
+
             await cred.user.sendEmailVerification();
             pendingUnverifiedUser = cred.user;
             await firebaseAuth.signOut();

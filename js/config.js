@@ -78,12 +78,7 @@ const state = {
         { id: 'rising_guardian', title: 'Rising Guardian', icon: '⭐', desc: 'Reach Level 2 (50+ XP).', check: s => s.level >= 2 },
         { id: 'campus_legend', title: 'Campus Eco Legend', icon: '👑', desc: 'Reach Level 3 (100+ XP).', check: s => s.level >= 3 }
     ],
-    overallUsers: [
-        { uid: 'demo_ghazy', username: 'ghazy_eco', nickname: 'Ghazy S.', title: 'Campus Warden', xp: 120, level: 3 },
-        { uid: 'demo_szeman', username: 'szeman_green', nickname: 'Sze Man', title: 'Trail Guardian', xp: 85, level: 2 },
-        { uid: 'demo_fikri', username: 'fikri_r', nickname: 'Fikri R.', title: 'Eco Snapper', xp: 40, level: 1 },
-        { uid: 'demo_ivory', username: 'ivory_t', nickname: 'Ivory T.', title: 'Eco Snapper', xp: 25, level: 1 }
-    ]
+    overallUsers: []
 };
 
 function getUsersRegistry() {

@@ -582,15 +582,15 @@ function renderLeaderboardRows(tbodyId, entries, emptyMessage = 'No registered u
             : Number(user.level || 1);
 
         row.innerHTML = `
-            <td class="py-3 px-4 text-xs font-semibold">
+            <td class="py-2.5 sm:py-3 px-2.5 sm:px-4 text-xs font-semibold whitespace-nowrap">
                 ${index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `#${index + 1}`}
             </td>
-            <td class="py-3 px-4 text-slate-800">
-                <strong class="font-bold">${safeNickname}</strong>
-                <span class="ml-1.5 text-[11px] font-medium text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">${safeTitle}</span>
+            <td class="py-2.5 sm:py-3 px-2.5 sm:px-4 text-slate-800">
+                <strong class="font-bold text-xs sm:text-sm break-words">${safeNickname}</strong>
+                <span class="block sm:inline-block w-fit mt-1 sm:mt-0 sm:ml-1.5 text-[10px] sm:text-[11px] font-medium text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full whitespace-nowrap">${safeTitle}</span>
             </td>
-            <td class="py-3 px-4 text-slate-500 text-xs">Lvl ${safeLevel}</td>
-            <td class="py-3 px-4 text-right font-bold text-emerald-600">${safeXp} XP</td>
+            <td class="py-2.5 sm:py-3 px-2 sm:px-4 text-slate-500 text-xs whitespace-nowrap">Lvl ${safeLevel}</td>
+            <td class="py-2.5 sm:py-3 px-2.5 sm:px-4 text-right text-xs sm:text-sm font-bold text-emerald-600 whitespace-nowrap">${safeXp} XP</td>
         `;
         container.appendChild(row);
     });

@@ -451,7 +451,7 @@ function createMissionCard(mission) {
               <div id="partner-single-upload-${mission.id}">
                 <label class="block w-full text-center py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg text-xs cursor-pointer transition-colors">
                   <i class="fa-solid fa-camera mr-1.5"></i> Upload 1 Shared Selfie for AI Scan
-                  <input type="file" accept="image/*" capture="user" class="hidden"
+                  <input type="file" accept="image/*" class="hidden"
                     onchange="handlePartnerPhotoMission(${mission.id}, '1_photo', this.files?.[0] || null, null, this)">
                 </label>
               </div>
@@ -460,14 +460,14 @@ function createMissionCard(mission) {
                 <label class="block w-full text-center py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg text-xs cursor-pointer transition-colors">
                   <i id="partner-file-icon-1-${mission.id}" class="fa-solid fa-camera mr-1.5"></i>
                   <span id="partner-file-label-1-${mission.id}">1. Your Selfie with Mission</span>
-                  <input id="partner-file-1-${mission.id}" type="file" accept="image/*" capture="user" class="hidden"
+                  <input id="partner-file-1-${mission.id}" type="file" accept="image/*" class="hidden"
                     onchange="updatePartnerDualButtonLabel(${mission.id}, 1, this)">
                 </label>
 
                 <label class="block w-full text-center py-2 bg-slate-700 hover:bg-slate-800 text-white font-semibold rounded-lg text-xs cursor-pointer transition-colors">
                   <i id="partner-file-icon-2-${mission.id}" class="fa-solid fa-camera mr-1.5"></i>
                   <span id="partner-file-label-2-${mission.id}">2. Partner's Selfie with Mission</span>
-                  <input id="partner-file-2-${mission.id}" type="file" accept="image/*" capture="user" class="hidden"
+                  <input id="partner-file-2-${mission.id}" type="file" accept="image/*" class="hidden"
                     onchange="updatePartnerDualButtonLabel(${mission.id}, 2, this)">
                 </label>
 
@@ -483,7 +483,7 @@ function createMissionCard(mission) {
         actionHtml = `
             <label class="block w-full text-center py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-xs cursor-pointer transition-colors">
                 <i class="fa-solid fa-camera mr-1.5"></i> Submit Photo for AI Scan
-                <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoMission(${mission.id}, this)">
+                <input type="file" accept="image/*" class="hidden" onchange="handlePhotoMission(${mission.id}, this)">
             </label>
         `;
     }

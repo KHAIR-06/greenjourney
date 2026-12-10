@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GreenJourney - Gamified Green Habit Tracker</title>
+    <link rel="icon" type="image/jpeg" href="images/green-journey-logo.jpg">
+    <!-- Tailwind CSS CDN for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom styles -->
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="bg-[#f4fbf7] text-slate-800 font-sans min-h-screen flex flex-col">
+
+    <!-- ========================================== -->
+    <!-- FULL-SCREEN LOADING ANIMATION OVERLAY      -->
+    <!-- ========================================== -->
+    <div id="loading-overlay" class="hidden fixed inset-0 z-[60] bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl border border-emerald-100 px-8 py-7 max-w-sm w-full text-center space-y-4">
+            <div class="relative mx-auto w-16 h-16 flex items-center justify-center">
+                <span class="pulse-ring absolute inset-0 rounded-full bg-emerald-400/40"></span>
+                <div class="relative w-16 h-16 rounded-full bg-emerald-50 border-2 border-emerald-500 flex items-center justify-center text-2xl">
+                    <img src="images/green-journey-logo.jpg" alt="Loading" class="w-10 h-10 object-contain rounded-full animate-pulse">
+                </div>
+            </div>
+            <div class="space-y-1">
+                <h3 id="loading-title" class="text-base font-bold text-[#0f2922]">Loading Dashboard...</h3>
+                <p id="loading-subtitle" class="text-xs text-slate-500">Please wait a moment while we prepare your GreenJourney.</p>
+            </div>
+            <div class="w-full bg-emerald-100 rounded-full h-1.5 overflow-hidden">
+                <div class="bg-emerald-600 h-full w-2/3 rounded-full animate-pulse"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- STARTER / LANDING PAGE VIEW                -->
+    <!-- ========================================== -->
+    <div id="starter-view" class="min-h-screen flex flex-col bg-gradient-to-b from-[#f3fbf7] via-[#f7fcfa] to-white">
+
+        <!-- Top Navbar (Brand only) -->
+        <nav class="max-w-6xl w-full mx-auto px-6 py-5 flex items-center justify-between">
+            <a href="#" onclick="showStarterView(); return false;" class="flex items-center space-x-2.5 text-emerald-700 font-bold text-lg">
+                <img src="images/green-journey-logo.jpg" alt="GreenJourney Logo" class="h-10 w-10 rounded-full object-cover shadow-xs border border-emerald-100">
+                <span>GreenJourney</span>
+            </a>
+        </nav>
+
+        <!-- Hero & Sections -->
+        <main class="max-w-5xl w-full mx-auto px-6 pt-8 pb-16 flex-1 space-y-16">
+            <section class="text-center max-w-2xl mx-auto space-y-5">
+                <div class="inline-block bg-emerald-100/80 text-emerald-700 text-xs font-semibold px-4 py-1.5 rounded-full">
+                    Free for everyone around campus
+                </div>
+
+                <h1 class="text-4xl sm:text-5xl md:text-[54px] font-extrabold tracking-tight text-[#0f2922] leading-[1.12]">
+                    Make green habits a <span class="text-[#0e9f6e] block sm:inline">daily game</span>
+                </h1>
+
+                <p class="text-slate-600 text-base sm:text-[17px] leading-relaxed max-w-xl mx-auto">
+                    Track your daily eco-activities on campus, compete with friends, work together on co-op quests and collect adorable characters.
+                </p>
+
+                <div class="pt-3 flex flex-wrap items-center justify-center gap-4">
+                    <button type="button" onclick="openAuthModal('register')"
+                        class="bg-[#0e9f6e] hover:bg-[#0b875d] text-white font-semibold text-sm px-7 py-3.5 rounded-full shadow-md transition-all">
+                        Start playing
+                    </button>
+                    <button type="button" onclick="openAuthModal('login')"
+                        class="bg-white hover:bg-emerald-50/60 text-[#0e9f6e] font-semibold text-sm px-7 py-3.5 rounded-full border border-emerald-200 transition-all">
+                        I have an account
+                    </button>
+                </div>
+            </section>
+
+            <!-- Companion Preview Row -->
+            <section class="flex flex-wrap justify-center gap-3 sm:gap-4">
+                <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-lime-400 to-green-600 flex items-center justify-center text-2xl sm:text-3xl shadow-sm">🌱</div>
+                <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-2xl sm:text-3xl shadow-sm">🐢</div>
+                <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-amber-300 to-orange-500 flex items-center justify-center text-2xl sm:text-3xl shadow-sm">🦌</div>
+                <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center text-2xl sm:text-3xl shadow-sm">🦦</div>
+                <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-indigo-400 to-violet-600 flex items-center justify-center text-2xl sm:text-3xl shadow-sm">🦉</div>
+                <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-orange-400 to-rose-500 flex items-center justify-center text-2xl sm:text-3xl shadow-sm">🦊</div>
+                <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-slate-300 to-slate-500 flex items-center justify-center text-2xl sm:text-3xl shadow-sm">🐼</div>
+                <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-fuchsia-400 to-purple-600 flex items-center justify-center text-2xl sm:text-3xl shadow-sm">🐉</div>
+            </section>
+
+            <!-- 4-Step Feature Cards -->
+            <section class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-white rounded-2xl p-6 border border-emerald-100 shadow-xs space-y-2">
+                    <div class="text-2xl">🎯</div>
+                    <h3 class="font-bold text-base text-[#0f2922]">1. Pick a daily mission</h3>
+                    <p class="text-sm text-slate-600 leading-relaxed">
+                        Recycle, bike, plant, save energy — new bonus missions every day.
+                    </p>
+                </div>
+
+                <div class="bg-white rounded-2xl p-6 border border-emerald-100 shadow-xs space-y-2">
+                    <div class="text-2xl">📷</div>
+                    <h3 class="font-bold text-base text-[#0f2922]">2. Snap a photo</h3>
+                    <p class="text-sm text-slate-600 leading-relaxed">
+                        Our AI scanner looks at your picture and tells which green activity it is.
+                    </p>
+                </div>
+
+                <div class="bg-white rounded-2xl p-6 border border-emerald-100 shadow-xs space-y-2">
+                    <div class="text-2xl">⭐</div>
+                    <h3 class="font-bold text-base text-[#0f2922]">3. Earn XP &amp; badges</h3>
+                    <p class="text-sm text-slate-600 leading-relaxed">
+                        Build streaks, unlock badges and collect characters as your XP grows.
+                    </p>
+                </div>
+
+                <div class="bg-white rounded-2xl p-6 border border-emerald-100 shadow-xs space-y-2">
+                    <div class="text-2xl">🤝</div>
+                    <h3 class="font-bold text-base text-[#0f2922]">4. Team up with friends</h3>
+                    <p class="text-sm text-slate-600 leading-relaxed">
+                        Add friends by username, climb the leaderboard and finish co-op quests.
+                    </p>
+                </div>
+            </section>
+
+            <!-- Missions You Can Do Today Pills -->
+            <section class="text-center space-y-5">
+                <h2 class="text-lg sm:text-xl font-bold text-[#0f2922]">Missions you can do today</h2>
+
+                <div class="flex flex-wrap justify-center gap-3 max-w-4xl mx-auto">
+                    <span class="bg-white border border-emerald-100 shadow-xs px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-slate-700 inline-flex items-center gap-2">
+                        <span>♻️</span><span>Recycle Right</span><span class="text-[#0e9f6e] font-bold">+20 XP</span>
+                    </span>
+                    <span class="bg-white border border-emerald-100 shadow-xs px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-slate-700 inline-flex items-center gap-2">
+                        <span>🥤</span><span>Bring Your Own Bottle</span><span class="text-[#0e9f6e] font-bold">+15 XP</span>
+                    </span>
+                    <span class="bg-white border border-emerald-100 shadow-xs px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-slate-700 inline-flex items-center gap-2">
+                        <span>🚴</span><span>Pedal or Walk</span><span class="text-[#0e9f6e] font-bold">+25 XP</span>
+                    </span>
+                    <span class="bg-white border border-emerald-100 shadow-xs px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-slate-700 inline-flex items-center gap-2">
+                        <span>🌱</span><span>Plant &amp; Grow</span><span class="text-[#0e9f6e] font-bold">+25 XP</span>
+                    </span>
+                    <span class="bg-white border border-emerald-100 shadow-xs px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-slate-700 inline-flex items-center gap-2">
+                        <span>🚌</span><span>Ride Public Transit</span><span class="text-[#0e9f6e] font-bold">+20 XP</span>
+                    </span>
+                    <span class="bg-white border border-emerald-100 shadow-xs px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-slate-700 inline-flex items-center gap-2">
+                        <span>🧹</span><span>Litter Pick-up</span><span class="text-[#0e9f6e] font-bold">+30 XP</span>
+                    </span>
+                    <span class="bg-white border border-emerald-100 shadow-xs px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-slate-700 inline-flex items-center gap-2">
+                        <span>🥗</span><span>Plant-based Meal</span><span class="text-[#0e9f6e] font-bold">+20 XP</span>
+                    </span>
+                    <span class="bg-white border border-emerald-100 shadow-xs px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-slate-700 inline-flex items-center gap-2">
+                        <span>🛍️</span><span>Reusable Bag</span><span class="text-[#0e9f6e] font-bold">+15 XP</span>
+                    </span>
+                    <span class="bg-white border border-emerald-100 shadow-xs px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-slate-700 inline-flex items-center gap-2">
+                        <span>💡</span><span>Save Energy</span><span class="text-[#0e9f6e] font-bold">+15 XP</span>
+                    </span>
+                    <span class="bg-white border border-emerald-100 shadow-xs px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-slate-700 inline-flex items-center gap-2">
+                        <span>🧵</span><span>Reuse &amp; Repair</span><span class="text-[#0e9f6e] font-bold">+20 XP</span>
+                    </span>
+                </div>
+            </section>
+        </main>
+
+        <!-- Single-Mode Auth Modal -->
+        <div id="auth-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+            <div class="bg-white w-full max-w-md max-h-[90vh] flex flex-col rounded-2xl shadow-xl overflow-hidden border border-emerald-100 relative my-auto">
+
+                <!-- Close Button -->
+                <button type="button" onclick="closeAuthModal()" aria-label="Close modal"
+                    class="absolute top-4 right-4 z-10 w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center transition-colors">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+
+                <!-- Auth Header -->
+            <div class="bg-emerald-600 p-6 text-center text-white">
+                <div class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-white mb-2.5 shadow overflow-hidden">
+                    <img src="images/green-journey-logo.jpg" alt="GreenJourney Logo" class="w-full h-full object-contain">
+                    </div>
+                <h2 id="auth-modal-title" class="text-xl font-bold tracking-wide">Sign In</h2>
+                <p id="auth-modal-subtitle" class="text-emerald-100 text-xs mt-1">Welcome back to GreenJourney</p>
+            </div>
+
+                <!-- Alert Box -->
+                <div id="auth-alert" class="hidden mx-6 mt-4 p-3 rounded-lg text-xs font-medium"></div>
+
+                <!-- Resend Verification Helper -->
+                <div id="resend-verify-box" class="hidden mx-6 mt-3 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center justify-between gap-2">
+                    <span>Email not verified yet?</span>
+                    <button type="button" onclick="resendVerificationLink()"
+                        class="font-semibold underline text-amber-900 hover:text-amber-700 shrink-0">
+                        Resend link
+                    </button>
+                </div>
+
+                <!-- Login Form Only -->
+                <form id="login-form" onsubmit="handleLogin(event)" class="hidden p-6 space-y-4 overflow-y-auto flex-1">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Username or Email Address</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                <i class="fa-solid fa-user-check"></i>
+                            </span>
+                            <input type="text" id="login-identifier" required placeholder="e.g., azeem_eco or student@gmail.com"
+                                class="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Password</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                <i class="fa-solid fa-lock"></i>
+                            </span>
+                            <input type="password" id="login-password" required placeholder="••••••••"
+                                class="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
+                        </div>
+                    </div>
+
+                    <button type="submit" id="login-submit-btn"
+                        class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl shadow-md transition-colors flex items-center justify-center gap-2 text-sm">
+                        <span>Sign In</span>
+                        <i class="fa-solid fa-arrow-right text-xs"></i>
+                    </button>
+                </form>
+
+                <!-- Create Account Form Only -->
+                <form id="register-form" onsubmit="handleRegister(event)" class="hidden p-6 space-y-4 overflow-y-auto flex-1">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Username</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                <i class="fa-solid fa-at"></i>
+                            </span>
+                            <input type="text" id="reg-username" required pattern="[A-Za-z0-9_]{3,20}"
+                                title="3 to 20 letters, numbers, or underscores"
+                                placeholder="e.g., azeem_eco"
+                                oninput="handleLiveUsernameInput(this.value)"
+                                class="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
+                        </div>
+                        <p id="username-live-status" class="text-[11px] text-slate-400 mt-1">
+                            3–20 letters, numbers, or underscores. Checked live against Firebase.
+                        </p>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Email / Gmail Address</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                <i class="fa-solid fa-envelope"></i>
+                            </span>
+                            <input type="email" id="reg-email" required placeholder="yourname@gmail.com"
+                                class="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1">A verification link will be sent to activate your account.</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Strong Password</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                                <i class="fa-solid fa-lock"></i>
+                            </span>
+                            <input type="password" id="reg-password" required minlength="8" placeholder="8+ chars, A-Z, a-z, 0-9"
+                                class="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1">At least 8 characters with uppercase, lowercase, and a number.</p>
+                    </div>
+
+                    <!-- Registration Consents -->
+                    <div class="space-y-2.5 pt-1 text-xs text-slate-600">
+                        <label class="flex items-start gap-2 cursor-pointer">
+                            <input type="checkbox" id="consent-info-accurate"
+                                class="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                            <span>I confirm that the registration information I provide is accurate.</span>
+                        </label>
+
+                        <label class="flex items-start gap-2 cursor-pointer">
+                            <input type="checkbox" id="consent-tnc"
+                                class="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                            <span>
+                                I agree to the
+                                <button type="button" onclick="openLegalModal('tnc')" class="font-semibold text-emerald-700 underline hover:text-emerald-800">
+                                    Terms &amp; Conditions
+                                </button>.
+                            </span>
+                        </label>
+
+                        <label class="flex items-start gap-2 cursor-pointer">
+                            <input type="checkbox" id="consent-privacy"
+                                class="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                            <span>
+                                I acknowledge the
+                                <button type="button" onclick="openLegalModal('privacy')" class="font-semibold text-emerald-700 underline hover:text-emerald-800">
+                                    Privacy Policy
+                                </button>.
+                            </span>
+                        </label>
+
+                        <label class="flex items-start gap-2 cursor-pointer">
+                            <input type="checkbox" id="consent-email-updates"
+                                class="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                            <span>Send me optional campus green habit updates and reminders via email.</span>
+                        </label>
+                    </div>
+
+                    <button type="submit" id="register-submit-btn"
+                        class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl shadow-md transition-colors flex items-center justify-center gap-2 text-sm">
+                        <span>Create Account</span>
+                    </button>
+                </form>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MAIN APP VIEW (DASHBOARD)                  -->
+    <!-- ========================================== -->
+    <div id="app-view" class="hidden min-h-screen flex-col flex-1 bg-slate-50">
+
+        <!-- Header & Navigation -->
+        <header class="bg-emerald-600 text-white shadow-md sticky top-0 z-40">
+            <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-2">
+                <div class="flex items-center space-x-3">
+                    <button type="button" onclick="switchTab('missions')" title="Go to Dashboard"
+                        class="bg-white p-1 rounded-full flex items-center justify-center w-10 h-10 shadow hover:scale-105 transition-transform shrink-0 overflow-hidden">
+                        <img src="images/green-journey-logo.jpg" alt="GreenJourney Logo" class="w-full h-full object-contain scale-125">
+                    </button>
+                    <div>
+                        <h1 class="font-bold text-xl leading-none">GreenJourney</h1>
+                        <p id="header-user-greeting" class="text-xs text-emerald-100 mt-1">Daily Habit &amp; Carbon Reduction</p>
+                    </div>
+                </div>
+
+                <!-- User PFP + Stats Bar + Logout -->
+                <div class="flex items-center space-x-3">
+                    <button type="button" id="header-pfp-btn" onclick="switchTab('profile')" title="Open Profile"
+                        class="relative w-10 h-10 rounded-full bg-white text-emerald-700 font-extrabold text-sm flex items-center justify-center shadow hover:scale-105 transition-transform overflow-hidden border-2 border-emerald-200 shrink-0">
+                        <img id="header-avatar-img" src="" alt="Profile Picture" class="hidden w-full h-full object-cover">
+                        <span id="header-avatar-fallback" class="leading-none">U</span>
+                    </button>
+
+                    <div class="flex items-center space-x-4 bg-emerald-700/60 px-4 py-1.5 rounded-full text-sm">
+                        <div class="flex items-center space-x-1">
+                            <span class="text-amber-300">🔥</span>
+                            <span id="streak-count" class="font-bold">1</span>
+                            <span class="text-xs text-emerald-100">Days</span>
+                        </div>
+                        <div class="h-4 w-px bg-emerald-500"></div>
+                        <div class="flex items-center space-x-1">
+                            <span class="text-yellow-300">⭐</span>
+                            <span id="user-level" class="font-bold">Lvl 1</span>
+                        </div>
+                        <div class="h-4 w-px bg-emerald-500"></div>
+                        <div class="flex items-center space-x-1">
+                            <span class="text-emerald-200">XP:</span>
+                            <span id="user-xp" class="font-bold">0 / 50</span>
+                        </div>
+                    </div>
+
+                    <button type="button" onclick="handleLogout()" title="Sign Out"
+                        class="bg-emerald-700/60 hover:bg-emerald-800 text-white px-3 py-1.5 rounded-full text-xs font-semibold transition-colors">
+                        <i class="fa-solid fa-right-from-bracket mr-1"></i> Logout
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Application Container -->
+        <main class="max-w-5xl mx-auto px-4 py-6 flex-1 w-full space-y-6">
+
+            <!-- XP Progress Bar -->
+            <section class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+                <div class="flex justify-between text-xs font-semibold text-slate-600 mb-1">
+                    <span>Level Progress</span>
+                    <span id="xp-percent-text">0% to Level 2</span>
+                </div>
+                <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
+                    <div id="xp-bar" class="bg-emerald-500 h-full w-0 transition-all duration-300"></div>
+                </div>
+            </section>
+
+            <!-- Navigation Tabs -->
+            <div id="dashboard-tab-bar" class="flex overflow-x-auto border-b border-slate-200">
+                <button type="button" onclick="switchTab('missions')" id="tab-missions" class="px-4 py-2 border-b-2 border-emerald-600 text-emerald-600 font-semibold text-sm whitespace-nowrap">
+                    <i class="fa-solid fa-list-check mr-1.5"></i> Daily Missions
+                </button>
+                <button type="button" onclick="switchTab('collection')" id="tab-collection" class="px-4 py-2 border-b-2 border-transparent text-slate-500 font-semibold text-sm hover:text-slate-700 whitespace-nowrap">
+                    <i class="fa-solid fa-paw mr-1.5"></i> Companions
+                </button>
+                <button type="button" onclick="switchTab('friends')" id="tab-friends" class="px-4 py-2 border-b-2 border-transparent text-slate-500 font-semibold text-sm hover:text-slate-700 whitespace-nowrap">
+                    <i class="fa-solid fa-user-group mr-1.5"></i> Friends
+                </button>
+                <button type="button" onclick="switchTab('leaderboard')" id="tab-leaderboard" class="px-4 py-2 border-b-2 border-transparent text-slate-500 font-semibold text-sm hover:text-slate-700 whitespace-nowrap">
+                    <i class="fa-solid fa-trophy mr-1.5"></i> Leaderboard
+                </button>
+            </div>
+
+            <!-- TAB 1: DAILY MISSIONS (SOLO & PARTNER) -->
+            <section id="content-missions" class="space-y-6">
+                <div class="flex flex-wrap justify-between items-center gap-2">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800">Daily Green Missions</h2>
+                        <p class="text-xs text-slate-500">All 10 daily missions available, photo proof + AI check required</p>
+                    </div>
+                    <span class="text-xs text-slate-500"><i class="fa-solid fa-camera mr-1"></i>AI Scanner Active</span>
+                </div>
+
+                <!-- Solo Missions -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between border-b border-emerald-200 pb-2">
+                        <h3 class="text-base font-bold text-emerald-800">
+                            <i class="fa-solid fa-user mr-1.5"></i> Solo Missions
+                        </h3>
+                        <span class="text-xs text-slate-500">Complete on your own</span>
+                    </div>
+                    <div id="solo-mission-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+                </div>
+
+                <!-- Partner Missions -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between border-b border-indigo-200 pb-2">
+                        <h3 class="text-base font-bold text-indigo-800">
+                            <i class="fa-solid fa-user-group mr-1.5"></i> Partner Missions
+                        </h3>
+                        <span class="text-xs text-slate-500">Team up with a friend</span>
+                    </div>
+
+                    <div id="partner-missions-lock-banner" class="hidden p-4 rounded-xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5 text-xs text-amber-900">
+                            <i class="fa-solid fa-lock text-amber-600 text-base"></i>
+                            <span><strong>Partner Missions Locked:</strong> Add a friend in your Friends list first before starting partner missions.</span>
+                        </div>
+                        <button type="button" onclick="switchTab('friends')"
+                            class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg transition-colors">
+                            Go to Friends
+                        </button>
+                    </div>
+
+                    <div id="partner-mission-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+                </div>
+            </section>
+
+            <!-- TAB 2: COMPANION COLLECTION -->
+            <section id="content-collection" class="space-y-4 hidden">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-800">Eco Companions</h2>
+                    <p class="text-xs text-slate-500">Level up your profile to unlock and collect new virtual companions!</p>
+                </div>
+
+                <div id="character-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4"></div>
+            </section>
+
+            <!-- TAB 3: FRIENDS & REQUESTS -->
+            <section id="content-friends" class="space-y-6 hidden">
+                <div class="flex flex-wrap justify-between items-center gap-2">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800">Friends &amp; Requests</h2>
+                        <p class="text-xs text-slate-500">Search by username, manage incoming requests, and unlock partner missions</p>
+                    </div>
+                    <span id="friends-count-badge" class="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full">
+                        0 Friends
+                    </span>
+                </div>
+
+                <div id="friends-alert" class="hidden p-3.5 rounded-xl text-xs font-medium"></div>
+
+                <!-- Request to Add Friend by Username -->
+                <form onsubmit="handleSendFriendRequest(event)" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+                    <h3 class="text-sm font-bold text-slate-800">
+                        <i class="fa-solid fa-user-plus text-emerald-600 mr-1.5"></i> Request to Add Friend
+                    </h3>
+                    <p class="text-xs text-slate-500">Enter username (for example: <code class="font-mono bg-slate-100 px-1.5 py-0.5 rounded">khai123</code>).</p>
+                    <div class="flex flex-col sm:flex-row gap-2.5">
+                        <input id="friend-username-input" type="text" required placeholder="Username"
+                            class="flex-1 px-3.5 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <button type="submit"
+                            class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-5 py-2 rounded-xl text-sm transition-colors shrink-0">
+                            Send Request
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Incoming & Outgoing Friend Requests -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+                        <h3 class="text-sm font-bold text-slate-800">
+                            <i class="fa-solid fa-inbox text-indigo-600 mr-1.5"></i> Friend Requests (Accept / Decline)
+                        </h3>
+                        <div id="incoming-requests-list" class="space-y-2.5"></div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+                        <h3 class="text-sm font-bold text-slate-800">
+                            <i class="fa-solid fa-paper-plane text-amber-500 mr-1.5"></i> Pending Sent Requests
+                        </h3>
+                        <div id="outgoing-requests-list" class="flex flex-wrap gap-2"></div>
+                    </div>
+                </div>
+
+                <!-- Accepted Friends List -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+                    <h3 class="text-sm font-bold text-slate-800">
+                        <i class="fa-solid fa-users text-emerald-600 mr-1.5"></i> My Friends List
+                    </h3>
+                    <div id="accepted-friends-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+                </div>
+            </section>
+
+            <!-- TAB 4: LEADERBOARD (OVERALL USERS & FRIENDS ONLY COMPETITIVE) -->
+            <section id="content-leaderboard" class="space-y-6 hidden">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-800">Community Leaderboards</h2>
+                    <p class="text-xs text-slate-500">Compare across all users or compete strictly with accepted friends</p>
+                </div>
+
+                <!-- Section A: Overall Users Leaderboard -->
+                <div class="space-y-2">
+                    <h3 class="text-sm font-bold uppercase tracking-wider text-slate-700">
+                        <i class="fa-solid fa-globe text-emerald-600 mr-1.5"></i> Overall Users Leaderboard
+                    </h3>
+                    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+                        <table class="w-full text-left text-sm text-slate-600">
+                            <thead class="bg-slate-50 text-slate-700 font-semibold border-b border-slate-200 text-xs uppercase">
+                                <tr>
+                                    <th class="py-3 px-4">Rank</th>
+                                    <th class="py-3 px-4">Player</th>
+                                    <th class="py-3 px-4">Level</th>
+                                    <th class="py-3 px-4 text-right">XP Points</th>
+                                </tr>
+                            </thead>
+                            <tbody id="overall-leaderboard-body" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Section B: Friends Only Competitive Leaderboard -->
+                <div class="space-y-2">
+                    <h3 class="text-sm font-bold uppercase tracking-wider text-slate-700">
+                        <i class="fa-solid fa-user-friends text-indigo-600 mr-1.5"></i> Friends Only Competitive Leaderboard
+                    </h3>
+                    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+                        <table class="w-full text-left text-sm text-slate-600">
+                            <thead class="bg-slate-50 text-slate-700 font-semibold border-b border-slate-200 text-xs uppercase">
+                                <tr>
+                                    <th class="py-3 px-4">Rank</th>
+                                    <th class="py-3 px-4">Friend</th>
+                                    <th class="py-3 px-4">Level</th>
+                                    <th class="py-3 px-4 text-right">XP Points</th>
+                                </tr>
+                            </thead>
+                            <tbody id="friends-leaderboard-body" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STANDALONE PROFILE SECTION (OPENED ONLY VIA USER PFP) -->
+            <section id="content-profile" class="space-y-6 hidden">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800">My Profile</h2>
+                    </div>
+                    <button type="button" onclick="switchTab('missions')"
+                        class="text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 rounded-lg transition-colors">
+                        <i class="fa-solid fa-arrow-left mr-1"></i> Back to Missions
+                    </button>
+                </div>
+
+                <div id="profile-alert" class="hidden p-3.5 rounded-xl text-xs font-medium"></div>
+
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col sm:flex-row items-center sm:items-start gap-6">
+                    <div class="flex flex-col items-center gap-2 shrink-0">
+                        <div class="relative">
+                            <div class="w-24 h-24 rounded-full overflow-hidden bg-emerald-100 border-4 border-emerald-50 shadow flex items-center justify-center">
+                                <img id="profile-avatar-img" src="" alt="Profile Picture" class="hidden w-full h-full object-cover">
+                                <span id="profile-avatar-fallback" class="text-3xl font-extrabold text-emerald-700">U</span>
+                            </div>
+                            <label title="Upload Profile Picture"
+                                class="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center shadow cursor-pointer transition-colors">
+                                <i class="fa-solid fa-camera text-xs"></i>
+                                <input type="file" accept="image/*" class="hidden" onchange="handleProfilePictureChange(this)">
+                            </label>
+                        </div>
+                        <button type="button" id="remove-avatar-btn" onclick="handleRemoveProfilePicture()"
+                            class="text-[11px] font-semibold text-slate-500 hover:text-red-600 underline transition-colors">
+                            Remove Picture (Use Initial)
+                        </button>
+                    </div>
+
+                    <div class="flex-1 text-center sm:text-left space-y-2">
+                        <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                            <h3 id="profile-display-nickname" class="text-xl font-extrabold text-slate-800">Eco Explorer</h3>
+                            <span id="profile-display-username" class="text-xs font-mono font-semibold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full">username</span>
+                            <span id="profile-title-badge" class="bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-0.5 rounded-full">Seedling Starter</span>
+                            <span id="profile-level-pill" class="bg-emerald-100 text-emerald-700 text-xs font-bold px-2.5 py-0.5 rounded-full">Level 1</span>
+                        </div>
+                        <p id="profile-display-email" class="text-xs text-slate-500">user@example.com</p>
+                        <div class="pt-1 flex flex-wrap items-center justify-center sm:justify-start gap-3 text-xs text-slate-600">
+                            <span class="inline-flex items-center gap-1.5 bg-slate-100 px-3 py-1.5 rounded-lg">
+                                <i class="fa-regular fa-calendar-check text-emerald-600"></i>
+                                <span>Journey started: <strong id="profile-journey-start">Today</strong></span>
+                            </span>
+                            <span class="inline-flex items-center gap-1.5 bg-slate-100 px-3 py-1.5 rounded-lg">
+                                <i class="fa-solid fa-fire text-amber-500"></i>
+                                <span>Active streak: <strong id="profile-streak-inline">1 Day</strong></span>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+                    <div class="flex flex-wrap justify-between items-center gap-2">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-800">Progress &amp; Achievements</h3>
+                            <p class="text-xs text-slate-500">Your GreenJourney milestones and unlocked badges</p>
+                        </div>
+                        <span id="profile-achievement-count" class="text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 px-3 py-1 rounded-full">
+                            0 / 6 Badges Unlocked
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div class="bg-emerald-50/70 border border-emerald-100 rounded-xl p-3.5 text-center">
+                            <div id="stat-total-xp" class="text-xl font-extrabold text-emerald-700">0 XP</div>
+                            <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide mt-0.5">Total XP</div>
+                        </div>
+                        <div class="bg-amber-50/70 border border-amber-100 rounded-xl p-3.5 text-center">
+                            <div id="stat-current-level" class="text-xl font-extrabold text-amber-600">Lvl 1</div>
+                            <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide mt-0.5">Current Level</div>
+                        </div>
+                        <div class="bg-sky-50/70 border border-sky-100 rounded-xl p-3.5 text-center">
+                            <div id="stat-missions-done" class="text-xl font-extrabold text-sky-700">0 / 10</div>
+                            <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide mt-0.5">Missions Done</div>
+                        </div>
+                        <div class="bg-purple-50/70 border border-purple-100 rounded-xl p-3.5 text-center">
+                            <div id="stat-companions-unlocked" class="text-xl font-extrabold text-purple-700">1 / 4</div>
+                            <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide mt-0.5">Companions</div>
+                        </div>
+                    </div>
+
+                    <div id="profile-achievements-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 pt-1"></div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <form onsubmit="handleSaveNickname(event)" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-800">Edit Profile Details</h3>
+                            <p class="text-xs text-slate-500">Customize your nickname and equip unlocked progression titles</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Username</label>
+                            <input type="text" id="profile-username-input" readonly
+                                class="w-full px-3.5 py-2.5 border border-slate-200 bg-slate-50 text-slate-600 font-mono rounded-xl text-sm cursor-not-allowed">
+                            <p class="text-[11px] text-slate-400 mt-1">Used by friends to add you.</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Nickname</label>
+                            <input type="text" id="profile-nickname-input" required maxlength="30" placeholder="Enter your nickname"
+                                class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Title</label>
+                            <select id="profile-title-select"
+                                class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm bg-white">
+                            </select>
+                            <p id="profile-title-hint" class="text-[11px] text-slate-400 mt-1">
+                                Unlock more titles by completing missions and leveling up.
+                            </p>
+                        </div>
+                        <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl text-sm shadow-xs transition-colors">
+                            Save Changes
+                        </button>
+                    </form>
+
+                    <form onsubmit="handleChangePassword(event)" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-800">Change Password</h3>
+                            <p class="text-xs text-slate-500">Use 8+ characters with uppercase, lowercase, and a number</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Current Password</label>
+                            <input type="password" id="profile-current-password" required placeholder="••••••••"
+                                class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">New Strong Password</label>
+                            <input type="password" id="profile-new-password" required minlength="8" placeholder="8+ chars, A-Z, a-z, 0-9"
+                                class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Confirm New Password</label>
+                            <input type="password" id="profile-confirm-password" required minlength="8" placeholder="Re-enter new password"
+                                class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm">
+                        </div>
+                        <button type="submit" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-semibold py-2.5 rounded-xl text-sm shadow-xs transition-colors">
+                            Update Password
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- ADMIN VERIFICATION DASHBOARD VIEW          -->
+            <!-- ========================================== -->
+            <section id="content-admin" class="space-y-6 hidden">
+                <div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="bg-slate-900 text-emerald-300 text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full">
+                                Admin Console
+                            </span>
+                            <h2 class="text-lg font-extrabold text-slate-800">Photo Verification Queue</h2>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-1">
+                            AI rejects unrelated photos automatically and forwards potential matches here for final admin approval.
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="admin-pending-badge" class="bg-amber-100 text-amber-800 text-xs font-bold px-3 py-1 rounded-full">
+                            0 Pending Review
+                        </span>
+                        <button type="button" onclick="syncAdminVerificationQueue()"
+                            class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3.5 py-2 rounded-xl transition-colors">
+                            <i class="fa-solid fa-rotate mr-1"></i> Refresh
+                        </button>
+                    </div>
+                </div>
+
+                <div id="admin-alert" class="hidden p-3.5 rounded-xl text-xs font-medium"></div>
+
+                <div id="admin-queue-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+            </section>
+
+        </main>
+
+        <!-- Footer -->
+        <footer class="bg-slate-100 border-t border-slate-200 py-4 text-center text-xs text-slate-500">
+            <p>GreenJourney Web Application &copy; 2026. Built for SDG 11, 12, and 13 Initiatives.</p>
+        </footer>
+
+    </div>
+
+    <!-- ========================================== -->
+    <!-- FRIEND PROFILE DETAIL MODAL                -->
+    <!-- ========================================== -->
+    <div id="friend-detail-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+         onclick="if (event.target === this) closeFriendDetailModal()">
+        <div class="bg-white w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-2xl shadow-2xl border border-emerald-100">
+            <!-- Header -->
+            <div class="sticky top-0 bg-emerald-600 text-white px-6 py-4 flex items-center justify-between gap-4 z-10">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div id="fdm-avatar" class="w-12 h-12 rounded-full bg-white text-emerald-700 font-extrabold text-lg flex items-center justify-center overflow-hidden shrink-0 border-2 border-emerald-200">
+                        F
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h3 id="fdm-nickname" class="text-lg font-extrabold truncate">Friend Name</h3>
+                            <span id="fdm-level-badge" class="bg-emerald-800/70 text-emerald-100 text-xs font-bold px-2.5 py-0.5 rounded-full">Lvl 1</span>
+                        </div>
+                        <p id="fdm-username" class="text-xs font-mono text-emerald-100 truncate">username</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeFriendDetailModal()" aria-label="Close friend profile"
+                    class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors shrink-0">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Body -->
+            <div class="p-6 space-y-6">
+                <!-- Quick Stats: Friends Count, Streak, Total XP -->
+                <div class="grid grid-cols-3 gap-3">
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center">
+                        <div id="fdm-friends-count" class="text-lg font-extrabold text-slate-800">0</div>
+                        <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Friends</div>
+                    </div>
+                    <div class="bg-amber-50/70 border border-amber-100 rounded-xl p-3 text-center">
+                        <div id="fdm-streak" class="text-lg font-extrabold text-amber-600">1 Day</div>
+                        <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Streak</div>
+                    </div>
+                    <div class="bg-emerald-50/70 border border-emerald-100 rounded-xl p-3 text-center">
+                        <div id="fdm-total-xp" class="text-lg font-extrabold text-emerald-700">0 XP</div>
+                        <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total XP</div>
+                    </div>
+                </div>
+
+                <!-- Level Up Progress -->
+                <div class="bg-white border border-slate-200 rounded-xl p-4 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+                        <span class="text-slate-700">Level Progress (<span id="fdm-xp-fraction">0 / 50 XP</span>)</span>
+                        <span id="fdm-xp-remaining" class="text-emerald-700 font-bold">50 XP to Level 2</span>
+                    </div>
+                    <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
+                        <div id="fdm-xp-bar" class="bg-emerald-500 h-full w-0 transition-all duration-300"></div>
+                    </div>
+                </div>
+
+                <!-- Achievements -->
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-sm font-bold text-slate-800">
+                            <i class="fa-solid fa-award text-amber-500 mr-1.5"></i> Achievements
+                        </h4>
+                        <span id="fdm-achievements-count" class="text-xs font-semibold text-slate-500">0 unlocked</span>
+                    </div>
+                    <div id="fdm-achievements-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+                </div>
+
+                <!-- Companion Collection -->
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-sm font-bold text-slate-800">
+                            <i class="fa-solid fa-paw text-emerald-600 mr-1.5"></i> Companion Collection
+                        </h4>
+                        <span id="fdm-companions-count" class="text-xs font-semibold text-slate-500">0 unlocked</span>
+                    </div>
+                    <div id="fdm-companions-list" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+                </div>
+
+                <!-- Remove Friend Action -->
+                <div class="pt-3 border-t border-slate-200 flex items-center justify-between gap-3">
+                    <span class="text-xs text-slate-500">Want to remove this friend from your list?</span>
+                    <button type="button" id="fdm-remove-btn"
+                        class="bg-red-600 hover:bg-red-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition-colors inline-flex items-center gap-1.5">
+                        <i class="fa-solid fa-user-minus"></i>
+                        <span>Remove Friend</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- LEGAL & CONSENT MODAL                      -->
+    <!-- ========================================== -->
+    <div id="legal-modal" class="hidden fixed inset-0 z-[70] bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4"
+         onclick="if (event.target === this) closeLegalModal()">
+        <div class="bg-white w-full max-w-lg max-h-[85vh] flex flex-col rounded-2xl shadow-2xl border border-emerald-100 overflow-hidden">
+            <!-- Header -->
+            <div class="bg-emerald-600 text-white px-5 py-4 flex items-center justify-between gap-3">
+                <div>
+                    <h3 id="legal-modal-title" class="text-base font-bold">Terms &amp; Conditions</h3>
+                    <p class="text-[11px] text-emerald-100">GreenJourney Campus Habit Tracker</p>
+                </div>
+                <button type="button" onclick="closeLegalModal()" aria-label="Close legal modal"
+                    class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Section Switcher Tabs -->
+            <div class="flex border-b border-slate-200 bg-slate-50 px-4 pt-2 gap-2 text-xs font-semibold">
+                <button type="button" id="legal-tab-tnc" onclick="switchLegalSection('tnc')"
+                    class="px-3 py-2 border-b-2 border-emerald-600 text-emerald-700">
+                    Terms &amp; Conditions
+                </button>
+                <button type="button" id="legal-tab-privacy" onclick="switchLegalSection('privacy')"
+                    class="px-3 py-2 border-b-2 border-transparent text-slate-500 hover:text-slate-700">
+                    Privacy Policy
+                </button>
+            </div>
+
+            <!-- Scrollable Body -->
+            <div id="legal-modal-body" class="p-5 overflow-y-auto text-xs text-slate-600 space-y-3 leading-relaxed flex-1">
+            </div>
+
+            <!-- Footer Actions -->
+            <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2.5">
+                <button type="button" onclick="closeLegalModal()"
+                    class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold text-xs">
+                    Close
+                </button>
+                <button type="button" onclick="acceptCurrentLegalAndClose()"
+                    class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs">
+                    Accept &amp; Check Box
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDKs (Compat version for pure HTML/JS without build tools) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics-compat.js"></script>
+
+    <!-- App Modules -->
+    <script src="js/config.js"></script>
+    <script src="js/validation.js"></script>
+    <script src="js/admin.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/missions.js"></script>
+    <script src="js/friends.js"></script>
+    <script src="js/dashboard.js"></script>
+    <script src="js/profile.js"></script>
+
+
+</body>
+</html>

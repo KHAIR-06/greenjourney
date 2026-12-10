@@ -1,0 +1,685 @@
+function normalizeIdValue(val) {
+    return val === undefined || val === null ? '' : String(val).trim();
+}
+
+function normalizeUsernameValue(val) {
+    return val === undefined || val === null ? '' : String(val).trim().replace(/^@+/, '').toLowerCase();
+}
+
+function normalizeEmailValue(val) {
+    return val === undefined || val === null ? '' : String(val).trim().toLowerCase();
+}
+
+function isSameLeaderboardUser(entry = {}, selfMeta = {}) {
+    const eUid = normalizeIdValue(entry.uid || entry.id);
+    const eUser = normalizeUsernameValue(entry.username);
+    const eEmail = normalizeEmailValue(entry.email);
+
+    const sUid = normalizeIdValue(selfMeta.uid);
+    const sUser = normalizeUsernameValue(selfMeta.username);
+    const sEmail = normalizeEmailValue(selfMeta.email);
+
+    const sameUid = Boolean(sUid && eUid && sUid === eUid);
+    const sameUser = Boolean(sUser && eUser && sUser === eUser);
+    const sameEmail = Boolean(sEmail && eEmail && sEmail === eEmail);
+
+    return sameUid || sameUser || sameEmail;
+}
+
+function syncHeaderAvatar() {
+    const avatarImg = document.getElementById('header-avatar-img');
+    const avatarFallback = document.getElementById('header-avatar-fallback');
+    const user = (typeof state !== 'undefined' && state && state.currentUser) ||
+        (window.state && window.state.currentUser) ||
+        {};
+
+    const label = String(user.nickname || user.username || user.email || 'U').trim();
+    if (avatarFallback) {
+        avatarFallback.textContent = (label[0] || 'U').toUpperCase();
+    }
+
+    if (!avatarImg || !avatarFallback) return;
+
+    const photoUrl = String(
+        user.avatar ||
+        user.photoURL ||
+        user.profilePicture ||
+        user.pfp ||
+        ''
+    ).trim();
+
+    avatarImg.onerror = () => {
+        avatarImg.removeAttribute('src');
+        avatarImg.classList.add('hidden');
+        avatarFallback.classList.remove('hidden');
+    };
+
+    if (photoUrl) {
+        if (avatarImg.getAttribute('src') !== photoUrl) {
+            avatarImg.src = photoUrl;
+        }
+        avatarImg.classList.remove('hidden');
+        avatarFallback.classList.add('hidden');
+    } else {
+        avatarImg.removeAttribute('src');
+        avatarImg.classList.add('hidden');
+        avatarFallback.classList.remove('hidden');
+    }
+}
+
+async function syncMyXpToPublicLeaderboard() {
+    if (!state.currentUser) return;
+    if (typeof isFirebaseConfigured === 'undefined' || !isFirebaseConfigured || !firebaseDb) return;
+
+    const uid = normalizeIdValue(state.currentUser.uid);
+    if (!uid || uid.startsWith('demo_') || uid.startsWith('local_')) return;
+
+    const xp = Number(state.xp || 0);
+    const level = Number(state.level || Math.floor(xp / 50) + 1);
+    const streak = Number(state.streak || 1);
+    const emailStr = typeof state.currentUser.email === 'string' ? state.currentUser.email : '';
+    const fallbackName = emailStr.includes('@') ? emailStr.split('@')[0] : 'Khair';
+    const nickname = state.currentUser.nickname || state.currentUser.username || fallbackName;
+    const username = state.currentUser.username || fallbackName;
+    const title = state.activeTitle || state.currentUser.activeTitle || 'Seedling Starter';
+    const avatarUrl = String(
+        state.currentUser.avatarUrl ||
+        state.currentUser.avatar ||
+        state.currentUser.photoURL ||
+        state.currentUser.profilePicture ||
+        state.currentUser.pfp ||
+        ''
+    ).trim();
+
+    try {
+        await firebaseDb.collection('publicProfiles').doc(uid).set({
+            uid,
+            username,
+            usernameLower: normalizeUsernameValue(username),
+            nickname,
+            avatarUrl,
+            activeTitle: title,
+            xp,
+            level,
+            streak,
+            updatedAt: new Date().toISOString()
+        }, { merge: true });
+    } catch (err) {
+        console.warn('Could not sync XP to publicProfiles collection:', err);
+    }
+}
+
+async function refreshOverallUsersFromFirestore() {
+    if (typeof isFirebaseConfigured === 'undefined' || !isFirebaseConfigured || !firebaseDb) return;
+
+    try {
+        const snap = await firebaseDb.collection('publicProfiles').get();
+        const usersMap = new Map();
+
+        (Array.isArray(state.overallUsers) ? state.overallUsers : []).forEach((u) => {
+            if (!u) return;
+            const key = normalizeIdValue(u.uid || u.id) || normalizeUsernameValue(u.username);
+            if (key) {
+                usersMap.set(key, {
+                    uid: normalizeIdValue(u.uid || u.id),
+                    username: u.username || '',
+                    nickname: u.nickname || u.username || 'Explorer',
+                    title: u.activeTitle || u.title || 'Seedling Starter',
+                    xp: Number(u.xp || 0),
+                    level: Number(u.level || Math.floor(Number(u.xp || 0) / 50) + 1)
+                });
+            }
+        });
+
+        snap.forEach((doc) => {
+            const d = doc.data() || {};
+            const uid = normalizeIdValue(d.uid || doc.id);
+            const username = d.username || 'player';
+            const key = uid || normalizeUsernameValue(username);
+            if (!key) return;
+
+            const xp = Number(d.xp || 0);
+            usersMap.set(key, {
+                uid,
+                username,
+                nickname: d.nickname || username || 'Explorer',
+                title: d.activeTitle || d.title || 'Seedling Starter',
+                xp,
+                level: Number(d.level || Math.floor(xp / 50) + 1)
+            });
+        });
+
+        state.overallUsers = [...usersMap.values()];
+        renderLeaderboard();
+    } catch (err) {
+        console.warn('Could not load overall leaderboard users:', err);
+    }
+}
+
+function getLocalDateKey(dateObj = new Date()) {
+    const year = dateObj.getFullYear();
+    const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const day = String(dateObj.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
+
+function getPreviousDateKey(dateObj = new Date()) {
+    const prev = new Date(dateObj);
+    prev.setDate(prev.getDate() - 1);
+    return getLocalDateKey(prev);
+}
+
+function applyDailyStreakAndMissionReset(account) {
+    const todayKey = getLocalDateKey();
+    const yesterdayKey = getPreviousDateKey();
+    const lastActiveDate = account.lastActiveDate || state.currentUser?.lastActiveDate || '';
+
+    let nextStreak = Number(account.streak || 1);
+    let missionsReset = false;
+
+    if (!lastActiveDate) {
+        nextStreak = Math.max(1, nextStreak);
+        account.lastActiveDate = todayKey;
+    } else if (lastActiveDate === todayKey) {
+        nextStreak = Math.max(1, nextStreak);
+    } else if (lastActiveDate === yesterdayKey) {
+        nextStreak = Math.max(1, nextStreak) + 1;
+        account.lastActiveDate = todayKey;
+        account.completedMissions = [];
+        missionsReset = true;
+    } else {
+        nextStreak = 1;
+        account.lastActiveDate = todayKey;
+        account.completedMissions = [];
+        missionsReset = true;
+    }
+
+    state.streak = nextStreak;
+    account.streak = nextStreak;
+
+    if (missionsReset) {
+        state.completedMissions = [];
+        if (typeof applyPendingMissionIds === 'function') {
+            applyPendingMissionIds([], false);
+        } else {
+            state.pendingMissions = [];
+        }
+    }
+}
+
+function enterDashboard(account) {
+    if (!account.joinedAt) account.joinedAt = new Date().toISOString();
+    state.currentUser = account;
+    state.xp = Number(account.xp || 0);
+    state.streak = Number(account.streak || 1);
+    state.completedMissions = Array.isArray(account.completedMissions) ? account.completedMissions : [];
+    state.activeTitle = account.activeTitle || 'Seedling Starter';
+    state.friends = Array.isArray(account.friends) ? account.friends : [];
+
+    applyDailyStreakAndMissionReset(account);
+    saveData();
+
+    document.getElementById('starter-view').classList.add('hidden');
+    const appView = document.getElementById('app-view');
+    appView.classList.remove('hidden');
+    appView.classList.add('flex');
+
+    calculateLevel();
+    syncHeaderAvatar();
+    renderMissions();
+    renderCharacters();
+    renderLeaderboard();
+    renderFriendsSection();
+    renderProfile();
+    syncMyXpToPublicLeaderboard();
+    refreshOverallUsersFromFirestore();
+    syncFriendsAndRequests();
+    switchTab('missions');
+}
+
+const partnerDualFilesMap = new Map();
+
+function getPartnerProofInstructions(mission, mode = '1_photo') {
+    const titleLower = String(mission?.title || '').trim().toLowerCase();
+
+    let actionExample = `performing "${mission?.title || 'this mission'}" with the item/activity clearly visible`;
+    if (titleLower.includes('litter')) {
+        actionExample = 'holding collected litter or trash bags in your hands while taking the selfie';
+    } else if (titleLower.includes('meal') || titleLower.includes('plant-based')) {
+        actionExample = 'with your plant-based meal clearly visible alongside you in the selfie';
+    } else if (titleLower.includes('bag') || titleLower.includes('reusable')) {
+        actionExample = 'holding or carrying your reusable tote/shopping bag clearly in the selfie';
+    }
+
+    if (mode === '2_photos') {
+        return `Upload <strong>2 separate selfies</strong>: <strong>Photo 1</strong> = your selfie ${actionExample}; <strong>Photo 2</strong> = your partner's selfie ${actionExample}. Real camera photos only (no screenshots or Google images).`;
+    }
+
+    return `Upload <strong>1 shared selfie</strong> showing <strong>both of your faces</strong> together ${actionExample}. Real camera photo only (no screenshots or Google images).`;
+}
+
+function syncPartnerCardSize(missionId, mode = '1_photo') {
+    const listEl = document.getElementById('partner-mission-list');
+    if (listEl) {
+        listEl.classList.add('items-start');
+        listEl.style.alignItems = 'start';
+    }
+
+    const card = document.querySelector(`[data-mission-id="${missionId}"]`);
+    if (!card) return;
+
+    const isDual = mode === '2_photos';
+    card.classList.toggle('self-start', isDual);
+    card.classList.toggle('partner-dual-active', isDual);
+    card.style.alignSelf = isDual ? 'start' : '';
+}
+
+function updatePartnerMissionProofUI(missionId) {
+    const mission = Array.isArray(state.missions)
+        ? state.missions.find(m => String(m.id) === String(missionId))
+        : null;
+    const modeSelect = document.getElementById(`partner-proof-mode-${missionId}`);
+    const guideEl = document.getElementById(`partner-proof-guide-${missionId}`);
+    const singleBox = document.getElementById(`partner-single-upload-${missionId}`);
+    const dualBox = document.getElementById(`partner-dual-upload-${missionId}`);
+
+    if (!modeSelect) return;
+    const mode = modeSelect.value === '2_photos' ? '2_photos' : '1_photo';
+
+    if (guideEl && mission) {
+        guideEl.innerHTML = getPartnerProofInstructions(mission, mode);
+    }
+    if (singleBox) {
+        singleBox.classList.toggle('hidden', mode !== '1_photo');
+    }
+    if (dualBox) {
+        dualBox.classList.toggle('hidden', mode !== '2_photos');
+    }
+
+    syncPartnerCardSize(missionId, mode);
+}
+
+function updatePartnerDualButtonLabel(missionId, slotNum, inputEl) {
+    const file = inputEl?.files?.[0] || null;
+    const key = `${missionId}-${slotNum}`;
+    if (file) {
+        partnerDualFilesMap.set(key, file);
+    } else {
+        partnerDualFilesMap.delete(key);
+    }
+
+    const textSpan = document.getElementById(`partner-file-label-${slotNum}-${missionId}`);
+    const iconEl = document.getElementById(`partner-file-icon-${slotNum}-${missionId}`);
+    const baseText = slotNum === 1 ? '1. Your Selfie with Mission' : "2. Partner's Selfie with Mission";
+
+    if (textSpan) {
+        textSpan.textContent = file ? `${baseText} (${file.name.slice(0, 22)})` : baseText;
+    }
+    if (iconEl) {
+        iconEl.className = file ? 'fa-solid fa-check mr-1.5' : 'fa-solid fa-camera mr-1.5';
+    }
+}
+
+function submitDualPartnerPhotos(missionId) {
+    const input1 = document.getElementById(`partner-file-1-${missionId}`);
+    const input2 = document.getElementById(`partner-file-2-${missionId}`);
+    const f1 = input1?.files?.[0] || partnerDualFilesMap.get(`${missionId}-1`) || null;
+    const f2 = input2?.files?.[0] || partnerDualFilesMap.get(`${missionId}-2`) || null;
+
+    if (!f1 || !f2) {
+        alert("Please select both Photo 1 (your selfie) and Photo 2 (your partner's selfie) before submitting.");
+        return;
+    }
+
+    if (typeof handlePartnerPhotoMission === 'function') {
+        handlePartnerPhotoMission(missionId, '2_photos', f1, f2, input1, input2);
+    }
+}
+
+function createMissionCard(mission) {
+    if (typeof startPendingMissionsListener === 'function') {
+        startPendingMissionsListener();
+    }
+
+    const completedList = Array.isArray(state.completedMissions) ? state.completedMissions : [];
+    const friendsList = Array.isArray(state.friends) ? state.friends : [];
+    const normId = (val) => (typeof normalizeMissionId === 'function' ? normalizeMissionId(val) : String(val));
+    const isPendingCheck = (val) => (typeof isMissionPendingApproval === 'function' ? isMissionPendingApproval(val) : false);
+
+    const isDone = completedList.some(id => normId(id) === normId(mission.id));
+    const isPending = !isDone && isPendingCheck(mission.id);
+    const isPartner = mission.mode === 'partner';
+    const hasFriends = friendsList.length > 0;
+    const isPartnerLocked = isPartner && !hasFriends;
+
+    const card = document.createElement('div');
+    card.dataset.missionId = String(mission.id);
+    card.className = `p-4 rounded-xl border ${
+        isPartnerLocked
+            ? 'border-slate-200 bg-slate-50/80 opacity-80'
+            : isDone
+                ? 'border-emerald-200 bg-emerald-50/30'
+                : isPending
+                    ? 'border-amber-200 bg-amber-50/30'
+                    : 'border-slate-200 bg-white'
+    } shadow-sm flex flex-col justify-between space-y-3`;
+
+    const friendOptions = friendsList
+        .map(f => `<option value="${f.nickname}">${f.nickname} (${f.username})</option>`)
+        .join('');
+
+    const partnerControlsHtml = isPartner && !isDone && !isPending && hasFriends
+        ? `<div class="pt-2 space-y-2 border-t border-slate-100">
+             <div>
+               <label class="block text-[11px] font-semibold text-slate-500 mb-1">Choose Friend Partner</label>
+               <select id="partner-select-${mission.id}" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                 ${friendOptions}
+               </select>
+             </div>
+             <div>
+               <label class="block text-[11px] font-semibold text-slate-500 mb-1">Proof Photo Option</label>
+               <select id="partner-proof-mode-${mission.id}" onchange="updatePartnerMissionProofUI(${mission.id})"
+                 class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                 <option value="1_photo">1 Shared Selfie (Both Faces + Action)</option>
+                 <option value="2_photos">2 Separate Selfies (You + Partner)</option>
+               </select>
+             </div>
+             <div id="partner-proof-guide-${mission.id}" class="text-[11px] text-indigo-900 bg-indigo-50/80 border border-indigo-100 rounded-lg p-2 leading-relaxed">
+               ${getPartnerProofInstructions(mission, '1_photo')}
+             </div>
+           </div>`
+        : '';
+
+    let actionHtml = '';
+    if (isPartnerLocked) {
+        actionHtml = `
+            <button type="button" onclick="switchTab('friends')"
+                class="w-full py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold rounded-lg text-xs transition-colors">
+                <i class="fa-solid fa-lock mr-1.5"></i> Add a Friend to Unlock
+            </button>
+        `;
+    } else if (isDone) {
+        actionHtml = `
+            <button type="button" disabled aria-disabled="true"
+                class="w-full py-2 bg-slate-100 text-slate-500 font-semibold rounded-lg text-xs cursor-not-allowed pointer-events-none select-none">
+                <i class="fa-solid fa-circle-check text-emerald-500 mr-1.5"></i> Completed &amp; AI Verified
+            </button>
+        `;
+    } else if (isPending) {
+        actionHtml = `
+            <button type="button" disabled aria-disabled="true"
+                class="w-full py-2 bg-slate-100 text-amber-700 font-semibold rounded-lg text-xs cursor-not-allowed pointer-events-none select-none">
+                <i class="fa-solid fa-clock text-amber-600 mr-1.5"></i> Pending Admin Review
+            </button>
+        `;
+    } else if (isPartner) {
+        actionHtml = `
+            <div class="space-y-2">
+              <div id="partner-single-upload-${mission.id}">
+                <label class="block w-full text-center py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg text-xs cursor-pointer transition-colors">
+                  <i class="fa-solid fa-camera mr-1.5"></i> Upload 1 Shared Selfie for AI Scan
+                  <input type="file" accept="image/*" capture="user" class="hidden"
+                    onchange="handlePartnerPhotoMission(${mission.id}, '1_photo', this.files?.[0] || null, null, this)">
+                </label>
+              </div>
+
+              <div id="partner-dual-upload-${mission.id}" class="hidden space-y-1.5">
+                <label class="block w-full text-center py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg text-xs cursor-pointer transition-colors">
+                  <i id="partner-file-icon-1-${mission.id}" class="fa-solid fa-camera mr-1.5"></i>
+                  <span id="partner-file-label-1-${mission.id}">1. Your Selfie with Mission</span>
+                  <input id="partner-file-1-${mission.id}" type="file" accept="image/*" capture="user" class="hidden"
+                    onchange="updatePartnerDualButtonLabel(${mission.id}, 1, this)">
+                </label>
+
+                <label class="block w-full text-center py-2 bg-slate-700 hover:bg-slate-800 text-white font-semibold rounded-lg text-xs cursor-pointer transition-colors">
+                  <i id="partner-file-icon-2-${mission.id}" class="fa-solid fa-camera mr-1.5"></i>
+                  <span id="partner-file-label-2-${mission.id}">2. Partner's Selfie with Mission</span>
+                  <input id="partner-file-2-${mission.id}" type="file" accept="image/*" capture="user" class="hidden"
+                    onchange="updatePartnerDualButtonLabel(${mission.id}, 2, this)">
+                </label>
+
+                <button id="partner-dual-submit-${mission.id}" type="button"
+                  onclick="event.preventDefault(); event.stopPropagation(); submitDualPartnerPhotos(${mission.id});"
+                  class="relative z-10 w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-xs cursor-pointer transition-colors">
+                  <i class="fa-solid fa-wand-magic-sparkles mr-1.5"></i> Submit Both Selfies for AI Scan
+                </button>
+              </div>
+            </div>
+        `;
+    } else {
+        actionHtml = `
+            <label class="block w-full text-center py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-xs cursor-pointer transition-colors">
+                <i class="fa-solid fa-camera mr-1.5"></i> Submit Photo for AI Scan
+                <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoMission(${mission.id}, this)">
+            </label>
+        `;
+    }
+
+    const descriptionHtml = isPartner
+        ? ''
+        : `<p class="text-xs text-slate-600 mt-2 leading-relaxed">${getMissionDescription(mission)}</p>`;
+
+    card.innerHTML = `
+        <div class="flex items-start space-x-3">
+            <div class="text-3xl bg-slate-100 p-2 rounded-lg">${mission.icon}</div>
+            <div class="flex-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-[10px] uppercase font-bold ${isPartner ? 'text-indigo-700 bg-indigo-100' : 'text-emerald-700 bg-emerald-100'} px-2 py-0.5 rounded-full">
+                        ${isPartner ? 'Partner' : 'Solo'}
+                    </span>
+                    <span class="text-[10px] uppercase font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">${mission.category}</span>
+                </div>
+                <h3 class="font-bold text-slate-800 text-sm mt-1">${mission.title}</h3>
+                <p class="text-xs text-slate-500 font-semibold mt-0.5">+${mission.xp} XP Points • <span class="text-emerald-700">Photo Required</span></p>
+                ${descriptionHtml}
+                ${partnerControlsHtml}
+            </div>
+        </div>
+        <div>${actionHtml}</div>
+    `;
+    return card;
+}
+
+function renderMissions() {
+    const soloContainer = document.getElementById('solo-mission-list');
+    const partnerContainer = document.getElementById('partner-mission-list');
+    const lockBanner = document.getElementById('partner-missions-lock-banner');
+
+    if (!soloContainer || !partnerContainer) return;
+
+    const hasFriends = state.friends.length > 0;
+    if (lockBanner) {
+        lockBanner.classList.toggle('hidden', hasFriends);
+    }
+
+    soloContainer.innerHTML = '';
+    partnerContainer.classList.add('items-start');
+    partnerContainer.style.alignItems = 'start';
+    partnerContainer.innerHTML = '';
+
+    state.missions.forEach(mission => {
+        const card = createMissionCard(mission);
+        if (mission.mode === 'partner') {
+            partnerContainer.appendChild(card);
+        } else {
+            soloContainer.appendChild(card);
+        }
+    });
+
+    if (typeof lockAllPendingMissionCardsInDom === 'function') {
+        lockAllPendingMissionCardsInDom();
+    }
+}
+
+function renderCharacters() {
+    const container = document.getElementById('character-grid');
+    container.innerHTML = '';
+
+    state.characters.forEach(char => {
+        const isUnlocked = state.level >= char.reqLevel;
+        const card = document.createElement('div');
+        card.className = `character-card bg-white p-4 rounded-xl border ${isUnlocked ? 'border-amber-200' : 'border-slate-200 opacity-60'} text-center shadow-sm flex flex-col items-center justify-between space-y-2`;
+
+        card.innerHTML = `
+            <div class="text-4xl my-2 ${isUnlocked ? '' : 'filter grayscale'}">${char.icon}</div>
+            <div>
+                <h4 class="font-bold text-sm text-slate-800">${char.name}</h4>
+                <p class="text-[11px] text-slate-500 mt-1">${char.desc}</p>
+            </div>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${isUnlocked ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500'}">
+                ${isUnlocked ? 'Unlocked' : `Requires Lvl ${char.reqLevel}`}
+            </span>
+        `;
+        container.appendChild(card);
+    });
+}
+
+function renderLeaderboardRows(tbodyId, entries, emptyMessage = 'No players to display yet.', limit = 5) {
+    const container = document.getElementById(tbodyId);
+    if (!container) return;
+    container.innerHTML = '';
+
+    const safeEntries = Array.isArray(entries) ? entries.filter(Boolean) : [];
+    const colSpan = container.closest('table')?.querySelectorAll('thead th').length || 4;
+
+    if (!safeEntries.length) {
+        container.innerHTML = `
+            <tr>
+                <td colspan="${colSpan}" class="py-6 px-4 text-center text-xs text-slate-500">${emptyMessage}</td>
+            </tr>
+        `;
+        return;
+    }
+
+    const sortedTop = [...safeEntries]
+        .sort((a, b) => Number(b.xp || 0) - Number(a.xp || 0))
+        .slice(0, limit);
+
+    sortedTop.forEach((user, index) => {
+        const row = document.createElement('tr');
+        row.className = user.isSelf ? 'bg-emerald-50/70' : 'hover:bg-slate-50';
+
+        const safeNickname = user.nickname || user.username || 'Player';
+        const safeTitle = user.title || user.activeTitle || 'Seedling Starter';
+        const safeXp = Number(user.xp || 0);
+        const safeLevel = typeof computeLevelFromTotalXp === 'function'
+            ? computeLevelFromTotalXp(safeXp).level
+            : Number(user.level || 1);
+
+        row.innerHTML = `
+            <td class="py-3 px-4 text-xs font-semibold">
+                ${index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `#${index + 1}`}
+            </td>
+            <td class="py-3 px-4 text-slate-800">
+                <strong class="font-bold">${safeNickname}</strong>
+                <span class="ml-1.5 text-[11px] font-medium text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">${safeTitle}</span>
+            </td>
+            <td class="py-3 px-4 text-slate-500 text-xs">Lvl ${safeLevel}</td>
+            <td class="py-3 px-4 text-right font-bold text-emerald-600">${safeXp} XP</td>
+        `;
+        container.appendChild(row);
+    });
+
+    const rows = container.querySelectorAll('tr');
+    for (let i = limit; i < rows.length; i++) {
+        rows[i].remove();
+    }
+}
+
+function getSelfLeaderboardEntry() {
+    const cu = state.currentUser || {};
+    const emailStr = typeof cu.email === 'string' ? cu.email : '';
+    const fallbackName = emailStr.includes('@') ? emailStr.split('@')[0] : 'Khair';
+    const nickname = cu.nickname || cu.username || fallbackName || 'Khair';
+    const liveXp = Number(state.xp ?? cu.xp ?? 0);
+    const liveLevel = Number(state.level ?? Math.floor(liveXp / 50) + 1);
+
+    return {
+        uid: cu.uid || 'self',
+        username: cu.username || '',
+        email: emailStr,
+        nickname,
+        title: state.activeTitle || cu.activeTitle || 'Seedling Starter',
+        xp: liveXp,
+        level: liveLevel,
+        isSelf: true
+    };
+}
+
+function renderLeaderboard() {
+    const selfEntry = getSelfLeaderboardEntry();
+    const selfMeta = {
+        uid: state.currentUser?.uid || selfEntry.uid,
+        username: state.currentUser?.username || selfEntry.username,
+        email: state.currentUser?.email || selfEntry.email
+    };
+
+    const overallList = Array.isArray(state.overallUsers) ? state.overallUsers : [];
+    const overallEntries = [
+        selfEntry,
+        ...overallList
+            .filter(u => u && !isSameLeaderboardUser(u, selfMeta))
+            .map(u => ({ ...u, isSelf: false }))
+    ];
+    renderLeaderboardRows('overall-leaderboard-body', overallEntries, 'No players to display yet.', 5);
+
+    const friendsList = Array.isArray(state.friends) ? state.friends : [];
+    if (!friendsList.length) {
+        renderLeaderboardRows(
+            'friends-leaderboard-body',
+            [],
+            'No friends added yet. Go to the Friends tab to send a request and compete with friends.',
+            5
+        );
+        return;
+    }
+
+    const friendsOnlyEntries = [
+        selfEntry,
+        ...friendsList
+            .filter(f => f && !isSameLeaderboardUser(f, selfMeta))
+            .map(f => ({ ...f, isSelf: false }))
+    ];
+    renderLeaderboardRows('friends-leaderboard-body', friendsOnlyEntries, 'No players to display yet.', 5);
+}
+
+function switchTab(tabName) {
+    const tabBar = document.getElementById('dashboard-tab-bar');
+    const isProfile = tabName === 'profile';
+
+    if (tabBar) {
+        tabBar.classList.toggle('hidden', isProfile);
+    }
+
+    ['missions', 'collection', 'friends', 'leaderboard', 'profile'].forEach(tab => {
+        const sec = document.getElementById(`content-${tab}`);
+        if (sec) sec.classList.add('hidden');
+
+        const btn = document.getElementById(`tab-${tab}`);
+        if (btn) {
+            btn.className = "px-4 py-2 border-b-2 border-transparent text-slate-500 font-semibold text-sm hover:text-slate-700 whitespace-nowrap";
+        }
+    });
+
+    const activeSec = document.getElementById(`content-${tabName}`);
+    if (activeSec) activeSec.classList.remove('hidden');
+
+    const activeBtn = document.getElementById(`tab-${tabName}`);
+    if (activeBtn) {
+        activeBtn.className = "px-4 py-2 border-b-2 border-emerald-600 text-emerald-600 font-semibold text-sm whitespace-nowrap";
+    }
+
+    syncHeaderAvatar();
+
+    if (tabName === 'friends') {
+        hideFriendsAlert();
+        syncFriendsAndRequests();
+    } else if (tabName === 'leaderboard') {
+        syncMyXpToPublicLeaderboard();
+        refreshOverallUsersFromFirestore();
+        renderLeaderboard();
+    } else if (isProfile) {
+        hideProfileAlert();
+        renderProfile();
+    }
+}

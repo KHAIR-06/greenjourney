@@ -957,6 +957,15 @@ function completeMission(id) {
     state.completedMissions.push(id);
     state.xp += mission.xp;
 
+    const currentLifetime = typeof getLifetimeMissionCount === 'function'
+        ? getLifetimeMissionCount(state)
+        : Math.max(Number(state.totalMissionsCompleted || 0), state.completedMissions.length - 1);
+    const nextLifetime = Math.max(currentLifetime + 1, state.completedMissions.length);
+    state.totalMissionsCompleted = nextLifetime;
+    if (state.currentUser) {
+        state.currentUser.totalMissionsCompleted = nextLifetime;
+    }
+
     saveData();
     calculateLevel();
     renderMissions();

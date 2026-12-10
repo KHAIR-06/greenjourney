@@ -65,6 +65,7 @@ function syncHeaderAvatar() {
     if (!avatarImg || !avatarFallback) return;
 
     const photoUrl = String(
+        user.avatarUrl ||
         user.avatar ||
         user.photoURL ||
         user.profilePicture ||

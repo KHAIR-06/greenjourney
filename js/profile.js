@@ -24,29 +24,41 @@ function applyAvatarToUI(avatarUrl, displayName) {
     const profileFallback = document.getElementById('profile-avatar-fallback');
     const removeBtn = document.getElementById('remove-avatar-btn');
 
-    headerFallback.textContent = initial;
-    profileFallback.textContent = initial;
+    if (headerFallback) headerFallback.textContent = initial;
+    if (profileFallback) profileFallback.textContent = initial;
 
     if (avatarUrl) {
-        headerImg.src = avatarUrl;
-        headerImg.classList.remove('hidden');
-        headerFallback.classList.add('hidden');
+        if (headerImg) {
+            headerImg.src = avatarUrl;
+            headerImg.classList.remove('hidden');
+        }
+        if (headerFallback) headerFallback.classList.add('hidden');
 
-        profileImg.src = avatarUrl;
-        profileImg.classList.remove('hidden');
-        profileFallback.classList.add('hidden');
+        if (profileImg) {
+            profileImg.src = avatarUrl;
+            profileImg.classList.remove('hidden');
+        }
+        if (profileFallback) profileFallback.classList.add('hidden');
 
         if (removeBtn) removeBtn.classList.remove('hidden');
     } else {
-        headerImg.classList.add('hidden');
-        headerImg.removeAttribute('src');
-        headerFallback.classList.remove('hidden');
+        if (headerImg) {
+            headerImg.classList.add('hidden');
+            headerImg.removeAttribute('src');
+        }
+        if (headerFallback) headerFallback.classList.remove('hidden');
 
-        profileImg.classList.add('hidden');
-        profileImg.removeAttribute('src');
-        profileFallback.classList.remove('hidden');
+        if (profileImg) {
+            profileImg.classList.add('hidden');
+            profileImg.removeAttribute('src');
+        }
+        if (profileFallback) profileFallback.classList.remove('hidden');
 
         if (removeBtn) removeBtn.classList.add('hidden');
+    }
+
+    if (typeof syncHeaderAvatar === 'function') {
+        syncHeaderAvatar();
     }
 }
 
@@ -84,7 +96,7 @@ function renderProfile() {
     const fallbackName = state.currentUser.email.split('@')[0];
     const nickname = state.currentUser.nickname || state.currentUser.username || fallbackName;
     const username = (state.currentUser.username || fallbackName).replace(/^@+/, '');
-    const avatarUrl = state.currentUser.avatarUrl || '';
+    const avatarUrl = state.currentUser.avatarUrl || state.currentUser.avatar || '';
     const currentTitle = state.activeTitle || 'Seedling Starter';
 
     applyAvatarToUI(avatarUrl, nickname);
@@ -181,8 +193,12 @@ async function handleProfilePictureChange(inputEl) {
     try {
         const dataUrl = await compressImageToDataUrl(file, 240, 0.82);
         state.currentUser.avatarUrl = dataUrl;
+        state.currentUser.avatar = dataUrl;
         saveData();
         renderProfile();
+        if (typeof syncMyXpToPublicLeaderboard === 'function') {
+            syncMyXpToPublicLeaderboard();
+        }
         hideLoadingAnimation();
         showProfileAlert('Profile picture updated!', false);
     } catch (err) {
@@ -197,8 +213,12 @@ function handleRemoveProfilePicture() {
     if (!state.currentUser) return;
     hideProfileAlert();
     state.currentUser.avatarUrl = '';
+    state.currentUser.avatar = '';
     saveData();
     renderProfile();
+    if (typeof syncMyXpToPublicLeaderboard === 'function') {
+        syncMyXpToPublicLeaderboard();
+    }
     showProfileAlert('Profile picture removed; reverted to your initial letter.', false);
 }
 
@@ -229,19 +249,75 @@ function handleSaveNickname(event) {
     showProfileAlert('Nickname and title updated!', false);
 }
 
+let topToastTimer = null;
+
+function hideTopToast() {
+    const toast = document.getElementById('top-toast-notification');
+    if (toast) {
+        toast.classList.add('hidden');
+    }
+    if (topToastTimer) {
+        clearTimeout(topToastTimer);
+        topToastTimer = null;
+    }
+}
+
+function showTopToast(message, isError = true, durationMs = 4000) {
+    const toast = document.getElementById('top-toast-notification');
+    const card = document.getElementById('top-toast-card');
+    const msgEl = document.getElementById('top-toast-message');
+    const iconEl = document.getElementById('top-toast-icon');
+
+    if (!toast || !card || !msgEl) {
+        showProfileAlert(message, isError);
+        return;
+    }
+
+    msgEl.textContent = message;
+
+    card.classList.remove(
+        'bg-red-600', 'text-white', 'border-red-700',
+        'bg-emerald-600', 'border-emerald-700'
+    );
+
+    if (isError) {
+        card.classList.add('bg-red-600', 'text-white', 'border-red-700');
+        if (iconEl) iconEl.className = 'fa-solid fa-circle-exclamation mt-0.5 shrink-0';
+    } else {
+        card.classList.add('bg-emerald-600', 'text-white', 'border-emerald-700');
+        if (iconEl) iconEl.className = 'fa-solid fa-circle-check mt-0.5 shrink-0';
+    }
+
+    toast.classList.remove('hidden');
+
+    if (topToastTimer) {
+        clearTimeout(topToastTimer);
+    }
+    topToastTimer = setTimeout(() => {
+        hideTopToast();
+    }, durationMs);
+}
+
 async function handleChangePassword(event) {
     event.preventDefault();
     if (!state.currentUser) return;
     hideProfileAlert();
+    hideTopToast();
 
     const currentPassword = document.getElementById('profile-current-password').value;
     const newPassword = document.getElementById('profile-new-password').value;
     const confirmPassword = document.getElementById('profile-confirm-password').value;
 
-    if (newPassword !== confirmPassword) return showProfileAlert('New password and confirmation do not match.');
+    if (newPassword !== confirmPassword) {
+        return showTopToast('New password and confirmation do not match.', true);
+    }
     const strengthCheck = validateStrongPassword(newPassword);
-    if (!strengthCheck.ok) return showProfileAlert(strengthCheck.message);
-    if (currentPassword === newPassword) return showProfileAlert('New password must be different from your current password.');
+    if (!strengthCheck.ok) {
+        return showTopToast(strengthCheck.message, true);
+    }
+    if (currentPassword === newPassword) {
+        return showTopToast('New password must be different from your current password.', true);
+    }
 
     showLoadingAnimation('Updating Password...', 'Verifying your current password and saving changes.');
 
@@ -256,14 +332,14 @@ async function handleChangePassword(event) {
             document.getElementById('profile-new-password').value = '';
             document.getElementById('profile-confirm-password').value = '';
             hideLoadingAnimation();
-            showProfileAlert('Password changed successfully!', false);
+            showTopToast('Password changed successfully!', false);
             return;
         }
 
         hideLoadingAnimation();
-        return showProfileAlert('Password updates require an active authenticated session.');
+        return showTopToast('Password updates require an active authenticated session.', true);
     } catch (err) {
         hideLoadingAnimation();
-        showProfileAlert(err.message || 'Could not change password. Verify your current password and try again.');
+        showTopToast(err.message || 'Could not change password. Verify your current password and try again.', true);
     }
 }

@@ -28,12 +28,21 @@ if (isFirebaseConfigured && window.firebase) {
     }
 }
 
+function getLifetimeMissionCount(s) {
+    const todayCount = Array.isArray(s?.completedMissions) ? s.completedMissions.length : 0;
+    const savedTotal = Number(s?.totalMissionsCompleted ?? s?.currentUser?.totalMissionsCompleted ?? 0);
+    // Infer minimum completed missions from XP for accounts that earned XP before totalMissionsCompleted existed
+    const inferredFromXp = Math.floor(Number(s?.xp ?? s?.currentUser?.xp ?? 0) / 15);
+    return Math.max(todayCount, savedTotal, inferredFromXp);
+}
+
 const state = {
     currentUser: null,
     xp: 0,
     level: 1,
     streak: 1,
     completedMissions: [],
+    totalMissionsCompleted: 0,
     activeTitle: 'Seedling Starter',
     friends: [], // Array of friend objects: { uid, username, nickname, title, xp, level }
     incomingRequests: [],
@@ -64,17 +73,17 @@ const state = {
     ],
     titles: [
         { id: 'seedling_starter', name: 'Seedling Starter', reqText: 'Available from Level 1', unlocked: s => s.level >= 1 },
-        { id: 'eco_snapper', name: 'Eco Snapper', reqText: 'Complete 1 mission', unlocked: s => s.completedMissions.length >= 1 },
-        { id: 'green_streak', name: 'Green Streak', reqText: 'Complete 4 missions', unlocked: s => s.completedMissions.length >= 4 },
+        { id: 'eco_snapper', name: 'Eco Snapper', reqText: 'Complete 1 mission', unlocked: s => getLifetimeMissionCount(s) >= 1 },
+        { id: 'green_streak', name: 'Green Streak', reqText: 'Complete 4 missions', unlocked: s => getLifetimeMissionCount(s) >= 4 },
         { id: 'trail_guardian', name: 'Trail Guardian', reqText: 'Reach Level 2 (50 XP)', unlocked: s => s.level >= 2 },
         { id: 'campus_warden', name: 'Campus Warden', reqText: 'Reach Level 3 (100 XP)', unlocked: s => s.level >= 3 },
-        { id: 'eco_champion', name: 'Eco Champion', reqText: 'Complete all 10 daily missions', unlocked: s => s.completedMissions.length >= 10 }
+        { id: 'eco_champion', name: 'Eco Champion', reqText: 'Complete all 10 daily missions', unlocked: s => getLifetimeMissionCount(s) >= 10 }
     ],
     achievements: [
         { id: 'seedling_start', title: 'Journey Begins', icon: '🌱', desc: 'Create your GreenJourney account and start your eco path.', check: () => true },
-        { id: 'first_step', title: 'First Eco Snap', icon: '📸', desc: 'Complete 1 AI-verified green mission.', check: s => s.completedMissions.length >= 1 },
-        { id: 'eco_hat_trick', title: 'Green Streak', icon: '🌿', desc: 'Complete 4 AI-verified missions.', check: s => s.completedMissions.length >= 4 },
-        { id: 'daily_champion', title: 'Daily Champion', icon: '🏆', desc: 'Complete all 10 daily green missions.', check: s => s.completedMissions.length >= 10 },
+        { id: 'first_step', title: 'First Eco Snap', icon: '📸', desc: 'Complete 1 AI-verified green mission.', check: s => getLifetimeMissionCount(s) >= 1 },
+        { id: 'eco_hat_trick', title: 'Green Streak', icon: '🌿', desc: 'Complete 4 AI-verified missions.', check: s => getLifetimeMissionCount(s) >= 4 },
+        { id: 'daily_champion', title: 'Daily Champion', icon: '🏆', desc: 'Complete all 10 daily green missions.', check: s => getLifetimeMissionCount(s) >= 10 },
         { id: 'rising_guardian', title: 'Rising Guardian', icon: '⭐', desc: 'Reach Level 2 (50+ XP).', check: s => s.level >= 2 },
         { id: 'campus_legend', title: 'Campus Eco Legend', icon: '👑', desc: 'Reach Level 3 (100+ XP).', check: s => s.level >= 3 }
     ],
@@ -134,6 +143,17 @@ function saveData() {
     const users = getUsersRegistry();
     const email = state.currentUser.email;
     const activeDate = state.currentUser.lastActiveDate || new Date().toISOString().slice(0, 10);
+    const lifetimeCount = getLifetimeMissionCount({
+        ...state,
+        totalMissionsCompleted: Math.max(
+            Number(state.totalMissionsCompleted || 0),
+            Number(state.currentUser.totalMissionsCompleted || 0),
+            (state.completedMissions || []).length
+        )
+    });
+
+    state.totalMissionsCompleted = lifetimeCount;
+    state.currentUser.totalMissionsCompleted = lifetimeCount;
 
     const existingLocal = { ...(users[email] || {}) };
     delete existingLocal.password;
@@ -146,7 +166,8 @@ function saveData() {
         friends: state.friends,
         xp: state.xp,
         streak: state.streak,
-        completedMissions: state.completedMissions
+        completedMissions: state.completedMissions,
+        totalMissionsCompleted: lifetimeCount
     };
     delete users[email].password;
     saveUsersRegistry(users);
@@ -164,6 +185,7 @@ function saveData() {
             xp: state.xp,
             streak: state.streak,
             completedMissions: state.completedMissions,
+            totalMissionsCompleted: lifetimeCount,
             lastActiveDate: state.currentUser.lastActiveDate || new Date().toLocaleDateString('en-CA')
         }, { merge: true }).catch(err => console.error("Firestore sync error:", err));
 

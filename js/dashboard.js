@@ -33,6 +33,23 @@ function isRealAccountEntry(entry = {}) {
     return true;
 }
 
+function applyMobileCleanLayoutTweaks() {
+    const appView = document.getElementById('app-view');
+    if (appView) {
+        appView.classList.add('overflow-x-hidden', 'max-w-full');
+    }
+
+    const tabBar = document.getElementById('dashboard-tab-bar');
+    if (tabBar) {
+        tabBar.classList.remove('overflow-x-auto', 'flex-nowrap');
+        tabBar.classList.add('grid', 'grid-cols-2', 'sm:flex', 'max-w-full');
+        tabBar.querySelectorAll('button').forEach((btn) => {
+            btn.classList.remove('shrink-0');
+            btn.classList.add('whitespace-nowrap', 'w-full', 'sm:w-auto');
+        });
+    }
+}
+
 function syncHeaderAvatar() {
     const avatarImg = document.getElementById('header-avatar-img');
     const avatarFallback = document.getElementById('header-avatar-fallback');
@@ -152,7 +169,6 @@ async function refreshOverallUsersFromFirestore() {
         console.warn('Could not load publicProfiles:', err);
     }
 
-    // Optional fallback if Firestore rules allow reading users docs
     try {
         const usersSnap = await firebaseDb.collection('users').get();
         usersSnap.forEach((doc) => {
@@ -241,6 +257,7 @@ function enterDashboard(account) {
 
     calculateLevel();
     syncHeaderAvatar();
+    applyMobileCleanLayoutTweaks();
     renderMissions();
     renderCharacters();
     renderLeaderboard();
@@ -682,6 +699,7 @@ function renderLeaderboard() {
 function switchTab(tabName) {
     const tabBar = document.getElementById('dashboard-tab-bar');
     const isProfile = tabName === 'profile';
+    
 
     if (tabBar) {
         tabBar.classList.toggle('hidden', isProfile);
@@ -706,6 +724,7 @@ function switchTab(tabName) {
     }
 
     syncHeaderAvatar();
+    applyMobileCleanLayoutTweaks();
 
     if (tabName === 'friends') {
         hideFriendsAlert();

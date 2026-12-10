@@ -319,47 +319,55 @@
     <div id="app-view" class="hidden min-h-screen flex-col flex-1 bg-slate-50">
 
         <!-- Header & Navigation -->
-        <header class="bg-emerald-600 text-white shadow-md sticky top-0 z-40">
-            <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-2">
-                <div class="flex items-center space-x-3">
-                    <button type="button" onclick="switchTab('missions')" title="Go to Dashboard"
-                        class="bg-white p-1 rounded-full flex items-center justify-center w-10 h-10 shadow hover:scale-105 transition-transform shrink-0 overflow-hidden">
-                        <img src="images/green-journey-logo.jpg" alt="GreenJourney Logo" class="w-full h-full object-contain scale-125">
-                    </button>
-                    <div>
-                        <h1 class="font-bold text-xl leading-none">GreenJourney</h1>
-                        <p id="header-user-greeting" class="text-xs text-emerald-100 mt-1">Daily Habit &amp; Carbon Reduction</p>
+        <header class="bg-emerald-600 text-white shadow-md sticky top-0 z-40 w-full">
+            <div class="max-w-5xl mx-auto px-3 sm:px-4 py-2.5 sm:py-3 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 sm:gap-3">
+                <div class="flex items-center justify-between sm:justify-start gap-2.5 min-w-0">
+                    <div class="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
+                        <button type="button" onclick="switchTab('missions')" title="Go to Dashboard"
+                            class="bg-white p-1 rounded-full flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 shadow hover:scale-105 transition-transform shrink-0 overflow-hidden">
+                            <img src="images/green-journey-logo.jpg" alt="GreenJourney Logo" class="w-full h-full object-contain scale-125">
+                        </button>
+                        <div class="min-w-0">
+                            <h1 class="font-bold text-lg sm:text-xl leading-none truncate">GreenJourney</h1>
+                            <p id="header-user-greeting" class="text-[11px] sm:text-xs text-emerald-100 mt-1 truncate">Daily Habit &amp; Carbon Reduction</p>
+                        </div>
                     </div>
+
+                    <!-- Mobile-only Logout button on top row so it never clips -->
+                    <button type="button" onclick="handleLogout()" title="Sign Out"
+                        class="sm:hidden bg-emerald-700/70 hover:bg-emerald-800 text-white px-2.5 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0">
+                        <i class="fa-solid fa-right-from-bracket mr-1"></i> Logout
+                    </button>
                 </div>
 
-                <!-- User PFP + Stats Bar + Logout -->
-                <div class="flex items-center space-x-3">
+                <!-- User PFP + Stats Bar + Desktop Logout -->
+                <div class="flex items-center justify-between sm:justify-end gap-2 sm:space-x-3 w-full sm:w-auto">
                     <button type="button" id="header-pfp-btn" onclick="switchTab('profile')" title="Open Profile"
-                        class="relative w-10 h-10 rounded-full bg-white text-emerald-700 font-extrabold text-sm flex items-center justify-center shadow hover:scale-105 transition-transform overflow-hidden border-2 border-emerald-200 shrink-0">
+                        class="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white text-emerald-700 font-extrabold text-sm flex items-center justify-center shadow hover:scale-105 transition-transform overflow-hidden border-2 border-emerald-200 shrink-0">
                         <img id="header-avatar-img" src="" alt="Profile Picture" class="hidden w-full h-full object-cover">
                         <span id="header-avatar-fallback" class="leading-none">U</span>
                     </button>
 
-                    <div class="flex items-center space-x-4 bg-emerald-700/60 px-4 py-1.5 rounded-full text-sm">
-                        <div class="flex items-center space-x-1">
+                    <div class="flex items-center justify-between sm:justify-start flex-1 sm:flex-initial gap-2 sm:space-x-4 bg-emerald-700/60 px-3 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm min-w-0">
+                        <div class="flex items-center space-x-1 whitespace-nowrap shrink-0">
                             <span class="text-amber-300">🔥</span>
                             <span id="streak-count" class="font-bold">1</span>
-                            <span class="text-xs text-emerald-100">Days</span>
+                            <span class="text-[11px] sm:text-xs text-emerald-100">Days</span>
                         </div>
-                        <div class="h-4 w-px bg-emerald-500"></div>
-                        <div class="flex items-center space-x-1">
+                        <div class="h-4 w-px bg-emerald-500 shrink-0"></div>
+                        <div class="flex items-center space-x-1 whitespace-nowrap shrink-0">
                             <span class="text-yellow-300">⭐</span>
                             <span id="user-level" class="font-bold">Lvl 1</span>
                         </div>
-                        <div class="h-4 w-px bg-emerald-500"></div>
-                        <div class="flex items-center space-x-1">
+                        <div class="h-4 w-px bg-emerald-500 shrink-0"></div>
+                        <div class="flex items-center space-x-1 whitespace-nowrap shrink-0">
                             <span class="text-emerald-200">XP:</span>
                             <span id="user-xp" class="font-bold">0 / 50</span>
                         </div>
                     </div>
 
                     <button type="button" onclick="handleLogout()" title="Sign Out"
-                        class="bg-emerald-700/60 hover:bg-emerald-800 text-white px-3 py-1.5 rounded-full text-xs font-semibold transition-colors">
+                        class="hidden sm:inline-flex items-center bg-emerald-700/60 hover:bg-emerald-800 text-white px-3 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0">
                         <i class="fa-solid fa-right-from-bracket mr-1"></i> Logout
                     </button>
                 </div>
@@ -381,18 +389,18 @@
             </section>
 
             <!-- Navigation Tabs -->
-            <div id="dashboard-tab-bar" class="flex overflow-x-auto border-b border-slate-200">
-                <button type="button" onclick="switchTab('missions')" id="tab-missions" class="px-4 py-2 border-b-2 border-emerald-600 text-emerald-600 font-semibold text-sm whitespace-nowrap">
-                    <i class="fa-solid fa-list-check mr-1.5"></i> Daily Missions
+            <div id="dashboard-tab-bar" class="flex items-center justify-between sm:justify-start gap-1 sm:gap-2 overflow-x-auto border-b border-slate-200">
+                <button type="button" onclick="switchTab('missions')" id="tab-missions" class="px-2.5 sm:px-4 py-2 border-b-2 border-emerald-600 text-emerald-600 font-semibold text-xs sm:text-sm whitespace-nowrap shrink-0">
+                    <i class="fa-solid fa-list-check mr-1"></i> Missions
                 </button>
-                <button type="button" onclick="switchTab('collection')" id="tab-collection" class="px-4 py-2 border-b-2 border-transparent text-slate-500 font-semibold text-sm hover:text-slate-700 whitespace-nowrap">
-                    <i class="fa-solid fa-paw mr-1.5"></i> Companions
+                <button type="button" onclick="switchTab('collection')" id="tab-collection" class="px-2.5 sm:px-4 py-2 border-b-2 border-transparent text-slate-500 font-semibold text-xs sm:text-sm hover:text-slate-700 whitespace-nowrap shrink-0">
+                    <i class="fa-solid fa-paw mr-1"></i> Companions
                 </button>
-                <button type="button" onclick="switchTab('friends')" id="tab-friends" class="px-4 py-2 border-b-2 border-transparent text-slate-500 font-semibold text-sm hover:text-slate-700 whitespace-nowrap">
-                    <i class="fa-solid fa-user-group mr-1.5"></i> Friends
+                <button type="button" onclick="switchTab('friends')" id="tab-friends" class="px-2.5 sm:px-4 py-2 border-b-2 border-transparent text-slate-500 font-semibold text-xs sm:text-sm hover:text-slate-700 whitespace-nowrap shrink-0">
+                    <i class="fa-solid fa-user-group mr-1"></i> Friends
                 </button>
-                <button type="button" onclick="switchTab('leaderboard')" id="tab-leaderboard" class="px-4 py-2 border-b-2 border-transparent text-slate-500 font-semibold text-sm hover:text-slate-700 whitespace-nowrap">
-                    <i class="fa-solid fa-trophy mr-1.5"></i> Leaderboard
+                <button type="button" onclick="switchTab('leaderboard')" id="tab-leaderboard" class="px-2.5 sm:px-4 py-2 border-b-2 border-transparent text-slate-500 font-semibold text-xs sm:text-sm hover:text-slate-700 whitespace-nowrap shrink-0">
+                    <i class="fa-solid fa-trophy mr-1"></i> Leaderboard
                 </button>
             </div>
 

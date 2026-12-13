@@ -201,25 +201,58 @@ function getPreviousDateKey(dateObj = new Date()) {
     return getLocalDateKey(prev);
 }
 
+function normalizeStoredDateKey(rawDate) {
+    if (!rawDate) return '';
+    // Handle Firestore Timestamp object ({ toDate() } or { seconds })
+    if (typeof rawDate === 'object') {
+        if (typeof rawDate.toDate === 'function') {
+            return getLocalDateKey(rawDate.toDate());
+        }
+        if (typeof rawDate.seconds === 'number') {
+            return getLocalDateKey(new Date(rawDate.seconds * 1000));
+        }
+        return '';
+    }
+    const str = String(rawDate).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+    const parsed = new Date(str);
+    return Number.isNaN(parsed.getTime()) ? '' : getLocalDateKey(parsed);
+}
+
+function parseDateKeyToDayNumber(dateKey) {
+    const cleanKey = normalizeStoredDateKey(dateKey);
+    if (!cleanKey) return null;
+    const [year, month, day] = cleanKey.split('-').map(Number);
+    return Math.floor(Date.UTC(year, month - 1, day) / 86400000);
+}
+
 function applyDailyStreakAndMissionReset(account) {
     const todayKey = getLocalDateKey();
-    const yesterdayKey = getPreviousDateKey();
-    const lastActiveDate = account.lastActiveDate || state.currentUser?.lastActiveDate || '';
+    const todayDayNum = parseDateKeyToDayNumber(todayKey);
 
-    let nextStreak = Number(account.streak || 1);
+    // Fallback to joinedAt if lastActiveDate was never saved on an older account
+    const rawLastActive = account.lastActiveDate || state.currentUser?.lastActiveDate || account.joinedAt || '';
+    const lastDayNum = parseDateKeyToDayNumber(rawLastActive);
+
+    let nextStreak = Number(account.streak ?? state.streak ?? 1);
     let missionsReset = false;
 
-    if (!lastActiveDate) {
+    if (lastDayNum === null) {
+        // No valid date anywhere: reset streak to 1
+        nextStreak = 1;
+        account.lastActiveDate = todayKey;
+    } else if (lastDayNum === todayDayNum) {
+        // Already logged in today: keep current streak (minimum 1)
         nextStreak = Math.max(1, nextStreak);
         account.lastActiveDate = todayKey;
-    } else if (lastActiveDate === todayKey) {
-        nextStreak = Math.max(1, nextStreak);
-    } else if (lastActiveDate === yesterdayKey) {
+    } else if (todayDayNum - lastDayNum === 1) {
+        // Logged in consecutive day (0 skipped days): increment streak & reset daily missions
         nextStreak = Math.max(1, nextStreak) + 1;
         account.lastActiveDate = todayKey;
         account.completedMissions = [];
         missionsReset = true;
     } else {
+        // Skipped 1 or more days without logging in: burn streak back to 1 & reset daily missions
         nextStreak = 1;
         account.lastActiveDate = todayKey;
         account.completedMissions = [];
@@ -700,7 +733,6 @@ function renderLeaderboard() {
 function switchTab(tabName) {
     const tabBar = document.getElementById('dashboard-tab-bar');
     const isProfile = tabName === 'profile';
-    
 
     if (tabBar) {
         tabBar.classList.toggle('hidden', isProfile);

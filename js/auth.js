@@ -110,6 +110,50 @@ function isWrongPasswordError(err) {
     );
 }
 
+function togglePasswordVisibility(inputId, btnEl) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+
+    const showPlainText = input.type === 'password';
+    input.type = showPlainText ? 'text' : 'password';
+
+    const icon = btnEl?.querySelector('i');
+    if (icon) {
+        icon.classList.toggle('fa-eye', !showPlainText);
+        icon.classList.toggle('fa-eye-slash', showPlainText);
+    }
+    if (btnEl) {
+        btnEl.setAttribute('aria-label', showPlainText ? 'Hide password' : 'Show password');
+        btnEl.setAttribute('title', showPlainText ? 'Hide password' : 'Show password');
+    }
+}
+
+function resetAllPasswordVisibility() {
+    const passwordIds = [
+        'login-password',
+        'reg-password',
+        'profile-current-password',
+        'profile-new-password',
+        'profile-confirm-password'
+    ];
+
+    passwordIds.forEach((id) => {
+        const input = document.getElementById(id);
+        if (input) input.type = 'password';
+
+        const toggleBtn = document.querySelector(`[data-password-toggle="${id}"]`);
+        const icon = toggleBtn?.querySelector('i');
+        if (icon) {
+            icon.classList.remove('fa-eye-slash');
+            icon.classList.add('fa-eye');
+        }
+        if (toggleBtn) {
+            toggleBtn.setAttribute('aria-label', 'Show password');
+            toggleBtn.setAttribute('title', 'Show password');
+        }
+    });
+}
+
 function showLoadingAnimation(title = 'Loading Dashboard...', subtitle = 'Please wait a moment...') {
     document.getElementById('loading-title').textContent = title;
     document.getElementById('loading-subtitle').textContent = subtitle;
@@ -134,6 +178,7 @@ function openAuthModal(mode) {
 
     hideAuthAlert();
     hideResendVerifyBox();
+    resetAllPasswordVisibility();
 
     if (mode === 'register') {
         titleEl.textContent = 'Create Account';
@@ -157,6 +202,7 @@ function closeAuthModal() {
     document.getElementById('register-form').classList.add('hidden');
     hideAuthAlert();
     hideResendVerifyBox();
+    resetAllPasswordVisibility();
 }
 
 function showAuthAlert(message, isError = true) {
@@ -320,6 +366,9 @@ async function handleRegister(event) {
     const password = document.getElementById('reg-password').value;
     const submitBtn = document.getElementById('register-submit-btn');
     const joinedAt = new Date().toISOString();
+    const todayLocal = typeof getLocalDateKey === 'function'
+        ? getLocalDateKey()
+        : new Date().toLocaleDateString('en-CA');
 
     submitBtn.disabled = true;
     showLoadingAnimation('Creating Your Account...', 'Checking username availability and setting up your profile.');
@@ -346,6 +395,7 @@ async function handleRegister(event) {
                 nickname: rawUsername,
                 avatarUrl: '',
                 joinedAt,
+                lastActiveDate: todayLocal,
                 email,
                 role: 'user',
                 xp: 0,
@@ -393,6 +443,7 @@ async function handleRegister(event) {
             nickname: rawUsername,
             avatarUrl: '',
             joinedAt,
+            lastActiveDate: todayLocal,
             email,
             role: 'user',
             xp: 0,
@@ -555,6 +606,7 @@ async function handleLogout() {
 
     document.getElementById('login-form').reset();
     document.getElementById('register-form').reset();
+    resetAllPasswordVisibility();
     handleLiveUsernameInput('');
     showStarterView();
     hideLoadingAnimation();

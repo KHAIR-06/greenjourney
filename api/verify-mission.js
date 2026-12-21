@@ -1,4 +1,8 @@
 const DEFAULT_MODEL = 'gemini-3.5-flash';
+const DEFAULT_FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function buildSoloPrompt(mission, partnerName) {
     const modeContext = mission.mode === 'partner'
@@ -56,6 +60,51 @@ function parseGeminiJson(data, fallbackValidReason, fallbackInvalidReason) {
     };
 }
 
+async function callGeminiWithRetry(models, apiKey, payload) {
+    let lastStatus = 503;
+    let lastText = '';
+    let lastModel = models[models.length - 1] || DEFAULT_MODEL;
+
+    for (const model of models) {
+        lastModel = model;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+
+        for (let attempt = 0; attempt < 3; attempt++) {
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-goog-api-key': apiKey
+                },
+                body: JSON.stringify(payload)
+            });
+
+            if (res.ok) {
+                return { ok: true, data: await res.json(), model };
+            }
+
+            lastStatus = res.status;
+            lastText = await res.text().catch(() => '');
+
+            // Non-retryable client errors (e.g., 400/401/403) shouldn't waste time retrying
+            if (!RETRYABLE_STATUSES.has(res.status) && res.status !== 404) {
+                return { ok: false, status: res.status, text: lastText, model };
+            }
+
+            // On 404 (model unavailable), move straight to the next fallback model
+            if (res.status === 404) {
+                break;
+            }
+
+            if (attempt < 2) {
+                await sleep(500 * (2 ** attempt) + Math.floor(Math.random() * 250));
+            }
+        }
+    }
+
+    return { ok: false, status: lastStatus, text: lastText, model: lastModel };
+}
+
 export default async function handler(req, res) {
     if (req.method !== 'POST') {
         return res.status(405).json({ error: 'Method not allowed' });
@@ -108,33 +157,28 @@ export default async function handler(req, res) {
             });
         });
 
-        const model = (process.env.GEMINI_MODEL || DEFAULT_MODEL).trim();
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+        const primaryModel = (process.env.GEMINI_MODEL || DEFAULT_MODEL).trim();
+        const envFallbacks = (process.env.GEMINI_FALLBACK_MODEL || '')
+            .split(',')
+            .map((m) => m.trim())
+            .filter(Boolean);
+        const models = [...new Set([primaryModel, ...envFallbacks, ...DEFAULT_FALLBACK_MODELS])];
 
-        const geminiRes = await fetch(url, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'x-goog-api-key': apiKey
-            },
-            body: JSON.stringify({
-                contents: [{ parts }]
-            })
+        const geminiResult = await callGeminiWithRetry(models, apiKey, {
+            contents: [{ parts }]
         });
 
-        if (!geminiRes.ok) {
-            const errText = await geminiRes.text().catch(() => '');
-            return res.status(geminiRes.status).json({
+        if (!geminiResult.ok) {
+            return res.status(geminiResult.status).json({
                 isValid: false,
                 confidence: 0,
                 suspicious: false,
-                reason: `AI verification failed (${geminiRes.status}): ${errText.slice(0, 180) || 'Upstream error'}`
+                reason: `AI verification failed (${geminiResult.status}) on ${geminiResult.model}: ${geminiResult.text.slice(0, 180) || 'Upstream error'}`
             });
         }
 
-        const data = await geminiRes.json();
         const result = parseGeminiJson(
-            data,
+            geminiResult.data,
             mode === 'partner' ? 'Partner selfie proof matches the mission.' : 'Photo matches the mission.',
             mode === 'partner' ? 'Partner selfie proof does not meet mission requirements.' : 'Photo does not match the selected mission.'
         );

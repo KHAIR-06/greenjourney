@@ -462,13 +462,49 @@ async function fileToBase64Data(file) {
     });
 }
 
+function getGeminiApiKey() {
+    const raw = typeof GEMINI_API_KEY !== 'undefined'
+        ? GEMINI_API_KEY
+        : (window.GEMINI_API_KEY || '');
+    return String(raw || '').trim();
+}
+
+function getGeminiModel() {
+    const raw = typeof GEMINI_MODEL !== 'undefined'
+        ? GEMINI_MODEL
+        : (window.GEMINI_MODEL || 'gemini-2.5-flash-lite');
+    return String(raw || 'gemini-2.5-flash-lite').trim();
+}
+
+function parseGeminiJsonResponse(data, fallbackValidReason, fallbackInvalidReason) {
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const cleaned = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
+    const parsed = JSON.parse(cleaned);
+
+    const isValid = Boolean(parsed.isValid);
+    const rawConf = typeof parsed.confidence === 'number'
+        ? parsed.confidence
+        : Number(parsed.confidence);
+    const confidence = Number.isFinite(rawConf)
+        ? Math.min(1, Math.max(0, rawConf))
+        : (isValid ? 0.85 : 0.2);
+
+    return {
+        isValid,
+        confidence,
+        suspicious: Boolean(parsed.suspicious),
+        reason: parsed.reason || (isValid ? fallbackValidReason : fallbackInvalidReason)
+    };
+}
+
 async function verifyMissionImage(file, mission, partnerName = '') {
-    if (!GEMINI_API_KEY || GEMINI_API_KEY === "GEMINI_API_KEY") {
+    const apiKey = getGeminiApiKey();
+    if (!apiKey || apiKey === 'GEMINI_API_KEY') {
         return {
             isValid: false,
             confidence: 0,
             suspicious: false,
-            reason: "AI scanner is not configured yet. Add your Gemini API key in js/config.js to verify mission photos."
+            reason: 'AI scanner is not configured yet. Add your Gemini API key in js/config.js to verify mission photos.'
         };
     }
 
@@ -478,7 +514,8 @@ async function verifyMissionImage(file, mission, partnerName = '') {
         ? `This is a PARTNER mission with friend "${partnerName}".`
         : 'This is a SOLO mission.';
 
-    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${GEMINI_API_KEY}`;
+    const model = getGeminiModel();
+    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
     const promptText = `You are a strict sustainability verification AI for GreenJourney.
 Selected mission: "${mission.title}" (Category: "${mission.category}"). ${modeContext}
 Examine the uploaded image carefully:
@@ -490,7 +527,10 @@ Reply ONLY in strict JSON without markdown fences: {"isValid": true, "confidence
     try {
         const res = await fetch(apiUrl, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': apiKey
+            },
             body: JSON.stringify({
                 contents: [{
                     parts: [
@@ -502,51 +542,40 @@ Reply ONLY in strict JSON without markdown fences: {"isValid": true, "confidence
         });
 
         if (!res.ok) {
+            const errText = await res.text().catch(() => '');
             return {
                 isValid: false,
                 confidence: 0,
                 suspicious: false,
-                reason: `AI verification service returned error (${res.status}). Please try again.`
+                reason: `AI verification failed (${res.status}): ${errText.slice(0, 180) || 'Check API key, referrers, or billing.'}`
             };
         }
 
         const data = await res.json();
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        const cleaned = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
-        const parsed = JSON.parse(cleaned);
-
-        const isValid = Boolean(parsed.isValid);
-        const rawConf = typeof parsed.confidence === 'number'
-            ? parsed.confidence
-            : Number(parsed.confidence);
-        const confidence = Number.isFinite(rawConf)
-            ? Math.min(1, Math.max(0, rawConf))
-            : (isValid ? 0.85 : 0.2);
-
-        return {
-            isValid,
-            confidence,
-            suspicious: Boolean(parsed.suspicious),
-            reason: parsed.reason || (isValid ? 'Photo matches the mission.' : 'Photo does not match the selected mission.')
-        };
+        return parseGeminiJsonResponse(
+            data,
+            'Photo matches the mission.',
+            'Photo does not match the selected mission.'
+        );
     } catch (err) {
-        console.error("Gemini verification error:", err);
+        console.error('Gemini verification error:', err);
         return {
             isValid: false,
             confidence: 0,
             suspicious: false,
-            reason: "Could not complete AI image scan. Please check your connection and try again."
+            reason: 'Could not complete AI image scan. Please check your connection and try again.'
         };
     }
 }
 
 async function verifyPartnerMissionImages(files = [], mission, partnerName = '', proofMode = '1_photo') {
-    if (!GEMINI_API_KEY || GEMINI_API_KEY === "GEMINI_API_KEY") {
+    const apiKey = getGeminiApiKey();
+    if (!apiKey || apiKey === 'GEMINI_API_KEY') {
         return {
             isValid: false,
             confidence: 0,
             suspicious: false,
-            reason: "AI scanner is not configured yet. Add your Gemini API key in js/config.js to verify mission photos."
+            reason: 'AI scanner is not configured yet. Add your Gemini API key in js/config.js to verify mission photos.'
         };
     }
 
@@ -570,7 +599,8 @@ Check Image 1:
 2. Are both people clearly participating/posing with real-world evidence of "${mission.title}" (${mission.category}) visible in the photo (for example, holding collected litter/trash bags, reusable bags, or plant-based meal)?
 3. Reject if fewer than two faces are visible, if there is no clear evidence of "${mission.title}", or if it looks like a photo of a screen, downloaded stock/Google image, meme, or blurry/unrelated shot.`;
 
-    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${GEMINI_API_KEY}`;
+    const model = getGeminiModel();
+    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
     const promptText = `You are a strict sustainability verification AI for GreenJourney.
 Selected PARTNER mission: "${mission.title}" (Category: "${mission.category}").
 ${modeInstructions}
@@ -580,7 +610,10 @@ Reply ONLY in strict JSON without markdown fences: {"isValid": true, "confidence
     try {
         const res = await fetch(apiUrl, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': apiKey
+            },
             body: JSON.stringify({
                 contents: [{
                     parts: [{ text: promptText }, ...parts]
@@ -589,38 +622,28 @@ Reply ONLY in strict JSON without markdown fences: {"isValid": true, "confidence
         });
 
         if (!res.ok) {
+            const errText = await res.text().catch(() => '');
             return {
                 isValid: false,
                 confidence: 0,
                 suspicious: false,
-                reason: `AI verification service returned error (${res.status}). Please try again.`
+                reason: `AI verification failed (${res.status}): ${errText.slice(0, 180) || 'Check API key, referrers, or billing.'}`
             };
         }
 
         const data = await res.json();
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        const cleaned = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
-        const parsed = JSON.parse(cleaned);
-
-        const isValid = Boolean(parsed.isValid);
-        const rawConf = typeof parsed.confidence === 'number' ? parsed.confidence : Number(parsed.confidence);
-        const confidence = Number.isFinite(rawConf)
-            ? Math.min(1, Math.max(0, rawConf))
-            : (isValid ? 0.85 : 0.2);
-
-        return {
-            isValid,
-            confidence,
-            suspicious: Boolean(parsed.suspicious),
-            reason: parsed.reason || (isValid ? 'Partner selfie proof matches the mission.' : 'Partner selfie proof does not meet mission requirements.')
-        };
+        return parseGeminiJsonResponse(
+            data,
+            'Partner selfie proof matches the mission.',
+            'Partner selfie proof does not meet mission requirements.'
+        );
     } catch (err) {
-        console.error("Partner Gemini verification error:", err);
+        console.error('Partner Gemini verification error:', err);
         return {
             isValid: false,
             confidence: 0,
             suspicious: false,
-            reason: "Could not complete AI partner scan. Please check your connection and try again."
+            reason: 'Could not complete AI partner scan. Please check your connection and try again.'
         };
     }
 }
@@ -682,7 +705,7 @@ async function handlePhotoMission(id, inputEl) {
         const photoCheck = await checkDuplicatePhoto(file);
         if (photoCheck.isDuplicate) {
             hideLoadingAnimation();
-            alert(`⚠️ Duplicate Photo Detected: ${photoCheck.reason}`);
+            alert(`Duplicate Photo Detected: ${photoCheck.reason}`);
             inputEl.value = '';
             return;
         }
@@ -709,7 +732,7 @@ async function handlePhotoMission(id, inputEl) {
 
         if (routing.rejectedByAi || (!routing.approvedNow && !routing.queuedForAdmin)) {
             hideLoadingAnimation();
-            alert(`❌ AI Check Failed: ${routing.reason || result.reason}\n\nPlease upload a picture that clearly matches "${mission.title}".`);
+            alert(`AI Check Failed: ${routing.reason || result.reason}\n\nPlease upload a picture that clearly matches "${mission.title}".`);
             inputEl.value = '';
             return;
         }
@@ -722,7 +745,7 @@ async function handlePhotoMission(id, inputEl) {
             }
             hideLoadingAnimation();
             inputEl.value = '';
-            alert(`✅ AI Verified: ${result.reason}\n\nYou earned +${mission.xp} XP immediately!`);
+            alert(`AI Verified: ${result.reason}\n\nYou earned +${mission.xp} XP immediately!`);
             return;
         }
 
@@ -734,7 +757,7 @@ async function handlePhotoMission(id, inputEl) {
 
         if (!db) {
             hideLoadingAnimation();
-            alert('⚠️ Firebase is not connected, so the submission could not be sent to the Admin queue.');
+            alert('Firebase is not connected, so the submission could not be sent to the Admin queue.');
             inputEl.value = '';
             return;
         }
@@ -764,11 +787,11 @@ async function handlePhotoMission(id, inputEl) {
         lockAllPendingMissionCardsInDom();
         hideLoadingAnimation();
         inputEl.value = '';
-        alert(`⏳ AI Pre-Check Passed: ${result.reason}\n\nYour photo has been sent to the Admin Verification Queue. You will receive +${mission.xp} XP once approved!`);
+        alert(`AI Pre-Check Passed: ${result.reason}\n\nYour photo has been sent to the Admin Verification Queue. You will receive +${mission.xp} XP once approved!`);
     } catch (err) {
         hideLoadingAnimation();
-        console.error("Photo mission error:", err);
-        alert('❌ Something went wrong while scanning or submitting your photo. Please try again.');
+        console.error('Photo mission error:', err);
+        alert('Something went wrong while scanning or submitting your photo. Please try again.');
         inputEl.value = '';
     }
 }
@@ -829,14 +852,14 @@ async function handlePartnerPhotoMission(id, proofMode = '1_photo', file1 = null
             const dup = await checkDuplicatePhoto(f);
             if (dup.isDuplicate) {
                 hideLoadingAnimation();
-                alert(`⚠️ Duplicate Photo Detected (Photo ${idx + 1}): ${dup.reason}`);
+                alert(`Duplicate Photo Detected (Photo ${idx + 1}): ${dup.reason}`);
                 if (inputEl1) inputEl1.value = '';
                 if (inputEl2) inputEl2.value = '';
                 return;
             }
             if (hashRecords.some(h => h.sha256 === dup.sha256 || getHammingDistance(h.aHash, dup.aHash) <= 4)) {
                 hideLoadingAnimation();
-                alert('⚠️ Photo 1 and Photo 2 look too similar or identical. Please upload two distinct selfies.');
+                alert('Photo 1 and Photo 2 look too similar or identical. Please upload two distinct selfies.');
                 if (inputEl1) inputEl1.value = '';
                 if (inputEl2) inputEl2.value = '';
                 return;
@@ -867,7 +890,7 @@ async function handlePartnerPhotoMission(id, proofMode = '1_photo', file1 = null
 
         if (routing.rejectedByAi || (!routing.approvedNow && !routing.queuedForAdmin)) {
             hideLoadingAnimation();
-            alert(`❌ Partner AI Check Failed: ${routing.reason || result.reason}\n\nMake sure your ${proofMode === '2_photos' ? '2 selfies' : 'shared selfie with both faces'} clearly shows "${mission.title}" with ${partnerName}.`);
+            alert(`Partner AI Check Failed: ${routing.reason || result.reason}\n\nMake sure your ${proofMode === '2_photos' ? '2 selfies' : 'shared selfie with both faces'} clearly shows "${mission.title}" with ${partnerName}.`);
             if (inputEl1) inputEl1.value = '';
             if (inputEl2) inputEl2.value = '';
             return;
@@ -883,7 +906,7 @@ async function handlePartnerPhotoMission(id, proofMode = '1_photo', file1 = null
             if (inputEl1) inputEl1.value = '';
             if (inputEl2) inputEl2.value = '';
             clearDualCache();
-            alert(`✅ Partner Proof Verified: ${result.reason}\n\nYou and ${partnerName} completed "${mission.title}" and you earned +${mission.xp} XP!`);
+            alert(`Partner Proof Verified: ${result.reason}\n\nYou and ${partnerName} completed "${mission.title}" and you earned +${mission.xp} XP!`);
             return;
         }
 
@@ -895,7 +918,7 @@ async function handlePartnerPhotoMission(id, proofMode = '1_photo', file1 = null
 
         if (!db) {
             hideLoadingAnimation();
-            alert('⚠️ Firebase is not connected, so the submission could not be sent to the Admin queue.');
+            alert('Firebase is not connected, so the submission could not be sent to the Admin queue.');
             return;
         }
 
@@ -930,11 +953,11 @@ async function handlePartnerPhotoMission(id, proofMode = '1_photo', file1 = null
         if (inputEl1) inputEl1.value = '';
         if (inputEl2) inputEl2.value = '';
         clearDualCache();
-        alert(`⏳ Partner AI Pre-Check Passed: ${result.reason}\n\nSent to the Admin Verification Queue. You will receive +${mission.xp} XP once approved!`);
+        alert(`Partner AI Pre-Check Passed: ${result.reason}\n\nSent to the Admin Verification Queue. You will receive +${mission.xp} XP once approved!`);
     } catch (err) {
         hideLoadingAnimation();
-        console.error("Partner photo mission error:", err);
-        alert('❌ Something went wrong while scanning your partner photo(s). Please try again.');
+        console.error('Partner photo mission error:', err);
+        alert('Something went wrong while scanning your partner photo(s). Please try again.');
         if (inputEl1) inputEl1.value = '';
         if (inputEl2) inputEl2.value = '';
     }

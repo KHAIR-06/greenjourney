@@ -1,7 +1,7 @@
 const GEMINI_API_KEY = "";
 
 const firebaseConfig = {
-    apiKey: "",
+    apiKey: "AIzaSyAK0dlnT5gorWCS9fwz0U2Tg-foZkvzlag",
     authDomain: "greenjourney-c2013.firebaseapp.com",
     projectId: "greenjourney-c2013",
     storageBucket: "greenjourney-c2013.firebasestorage.app",

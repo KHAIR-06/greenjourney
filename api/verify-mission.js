@@ -1,5 +1,5 @@
-const DEFAULT_MODEL = 'gemini-3.5-flash';
-const DEFAULT_FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+const DEFAULT_MODEL = 'gemini-3.6-flash';
+const DEFAULT_FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
 const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -61,15 +61,15 @@ function parseGeminiJson(data, fallbackValidReason, fallbackInvalidReason) {
 }
 
 async function callGeminiWithRetry(models, apiKey, payload) {
-    let lastStatus = 503;
-    let lastText = '';
-    let lastModel = models[models.length - 1] || DEFAULT_MODEL;
+    let primaryFailure = null;
+    let lastFailure = { status: 503, text: '', model: models[models.length - 1] || DEFAULT_MODEL };
 
-    for (const model of models) {
-        lastModel = model;
+    for (let mIdx = 0; mIdx < models.length; mIdx++) {
+        const model = models[mIdx];
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+        const maxAttempts = mIdx === 0 ? 2 : 1;
 
-        for (let attempt = 0; attempt < 3; attempt++) {
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
             const res = await fetch(url, {
                 method: 'POST',
                 headers: {
@@ -83,26 +83,31 @@ async function callGeminiWithRetry(models, apiKey, payload) {
                 return { ok: true, data: await res.json(), model };
             }
 
-            lastStatus = res.status;
-            lastText = await res.text().catch(() => '');
-
-            // Non-retryable client errors (e.g., 400/401/403) shouldn't waste time retrying
-            if (!RETRYABLE_STATUSES.has(res.status) && res.status !== 404) {
-                return { ok: false, status: res.status, text: lastText, model };
+            const text = await res.text().catch(() => '');
+            lastFailure = { status: res.status, text, model };
+            if (!primaryFailure) {
+                primaryFailure = lastFailure;
             }
 
-            // On 404 (model unavailable), move straight to the next fallback model
+            if (res.status === 401 || res.status === 403) {
+                return { ok: false, ...lastFailure };
+            }
+
             if (res.status === 404) {
                 break;
             }
 
-            if (attempt < 2) {
-                await sleep(500 * (2 ** attempt) + Math.floor(Math.random() * 250));
+            if (!RETRYABLE_STATUSES.has(res.status)) {
+                break;
+            }
+
+            if (attempt < maxAttempts - 1) {
+                await sleep(400 * (2 ** attempt) + Math.floor(Math.random() * 200));
             }
         }
     }
 
-    return { ok: false, status: lastStatus, text: lastText, model: lastModel };
+    return { ok: false, ...(primaryFailure || lastFailure) };
 }
 
 export default async function handler(req, res) {

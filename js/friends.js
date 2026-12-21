@@ -245,7 +245,7 @@ async function syncFriendsAndRequests() {
 
     if (isFirebaseConfigured && firebaseDb && state.currentUser.uid) {
         try {
-            const [inSnap, outSnap, myDocSnap] = await Promise.all([
+            const [inSnap, outSnap, myDocSnap, myPubSnap] = await Promise.all([
                 firebaseDb.collection('friendRequests')
                     .where('toUid', '==', myUid)
                     .where('status', '==', 'pending')
@@ -254,26 +254,43 @@ async function syncFriendsAndRequests() {
                     .where('fromUid', '==', myUid)
                     .where('status', '==', 'pending')
                     .get(),
-                firebaseDb.collection('users').doc(state.currentUser.uid).get()
+                firebaseDb.collection('users').doc(state.currentUser.uid).get(),
+                firebaseDb.collection('publicProfiles').doc(state.currentUser.uid).get()
             ]);
 
             state.incomingRequests = inSnap.docs.map(d => ({ id: d.id, ...d.data() }));
             state.outgoingRequests = outSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
             const myDocData = myDocSnap.exists ? (myDocSnap.data() || {}) : {};
+            const myPubData = myPubSnap.exists ? (myPubSnap.data() || {}) : {};
+
             const baseFriends = Array.isArray(myDocData.friends)
                 ? myDocData.friends
                 : (Array.isArray(state.friends) ? state.friends : []);
 
+            const mergedCandidates = [...baseFriends];
+            if (Array.isArray(myPubData.friends)) {
+                myPubData.friends.forEach((pf) => {
+                    const exists = mergedCandidates.some(f => matchesUserIdentifier(f, {
+                        uid: pf.uid,
+                        username: pf.username,
+                        email: pf.email
+                    }));
+                    if (!exists) mergedCandidates.push(pf);
+                });
+            }
+
             const refreshedFriends = [];
-            for (const f of baseFriends) {
+            for (const f of mergedCandidates) {
                 if (f.uid && !f.uid.startsWith('demo_') && !f.uid.startsWith('local_')) {
                     const fDoc = await firebaseDb.collection('publicProfiles').doc(f.uid).get();
                     if (fDoc.exists) {
                         const fd = fDoc.data() || {};
                         const theirFriends = Array.isArray(fd.friends) ? fd.friends : null;
 
-                        if (theirFriends && !theirFriends.some(tf => matchesUserIdentifier(tf, {
+                        // Only prune if theirFriends explicitly exists AND is non-empty without us,
+                        // preventing a fresh accept from wiping out the sender's list before mutual sync.
+                        if (theirFriends && theirFriends.length > 0 && !theirFriends.some(tf => matchesUserIdentifier(tf, {
                             uid: myUid,
                             username: myUsername,
                             email: myEmail
@@ -307,7 +324,9 @@ async function syncFriendsAndRequests() {
             }
 
             state.friends = refreshedFriends;
-            if (Array.isArray(myDocData.friends) && myDocData.friends.length !== refreshedFriends.length) {
+
+            const currentSavedFriends = Array.isArray(myDocData.friends) ? myDocData.friends : [];
+            if (currentSavedFriends.length !== refreshedFriends.length || mergedCandidates.length !== baseFriends.length) {
                 await firebaseDb.collection('users').doc(state.currentUser.uid).set({
                     friends: refreshedFriends,
                     friendsCount: refreshedFriends.length

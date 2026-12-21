@@ -176,7 +176,9 @@ async function cleanupAcceptedFriendRequestsBetween(userA = {}, userB = {}) {
             const toMatchB = (uidB && d.toUid === uidB) || (userBName && cleanFriendUsername(d.toUsername || '') === userBName);
 
             if (fromMatchB || toMatchB) {
-                deletePromises.push(doc.ref.delete());
+                deletePromises.push(doc.ref.delete().catch((err) => {
+                    console.warn('Could not delete friendRequest doc:', doc.id, err);
+                }));
             }
         });
     });
@@ -432,6 +434,8 @@ async function handleRespondFriendRequest(requestId, accept) {
         'Updating your friend list in Firebase...'
     );
 
+    let requestSyncWarning = '';
+
     try {
         if (accept) {
             const exists = state.friends.some(
@@ -466,32 +470,47 @@ async function handleRespondFriendRequest(requestId, accept) {
                 });
 
                 if (senderPubRef) {
-                    const senderSnap = await senderPubRef.get();
-                    const senderData = senderSnap.exists ? (senderSnap.data() || {}) : {};
-                    const senderFriends = Array.isArray(senderData.friends) ? [...senderData.friends] : [];
-                    if (!senderFriends.some(sf => matchesUserIdentifier(sf, { uid: myUid, username: myUsername }))) {
-                        senderFriends.push(sanitizeFirestorePayload({
-                            uid: myUid,
-                            username: myUsername,
-                            nickname: myNickname,
-                            title: state.activeTitle || 'Seedling Starter',
-                            xp: Number(state.xp || 0),
-                            level: Number(state.level || 1)
-                        }));
-                        await senderPubRef.set(sanitizeFirestorePayload({
-                            friends: senderFriends,
-                            friendsCount: senderFriends.length
-                        }), { merge: true });
+                    try {
+                        const senderSnap = await senderPubRef.get();
+                        const senderData = senderSnap.exists ? (senderSnap.data() || {}) : {};
+                        const senderFriends = Array.isArray(senderData.friends) ? [...senderData.friends] : [];
+                        if (!senderFriends.some(sf => matchesUserIdentifier(sf, { uid: myUid, username: myUsername }))) {
+                            senderFriends.push(sanitizeFirestorePayload({
+                                uid: myUid,
+                                username: myUsername,
+                                nickname: myNickname,
+                                title: state.activeTitle || 'Seedling Starter',
+                                xp: Number(state.xp || 0),
+                                level: Number(state.level || 1)
+                            }));
+                            await senderPubRef.set(sanitizeFirestorePayload({
+                                friends: senderFriends,
+                                friendsCount: senderFriends.length
+                            }), { merge: true });
+                        }
+                    } catch (pubErr) {
+                        console.warn('Could not sync sender publicProfile friends:', pubErr);
+                        requestSyncWarning = 'Friend added, though sender profile sync was restricted.';
                     }
                 }
             }
         }
 
         if (isFirebaseConfigured && firebaseDb && !requestId.startsWith('req_')) {
-            await firebaseDb.collection('friendRequests').doc(requestId).update({
-                status: accept ? 'accepted' : 'declined',
-                respondedAt: new Date().toISOString()
-            });
+            try {
+                await firebaseDb.collection('friendRequests').doc(requestId).delete();
+            } catch (delErr) {
+                console.warn('Delete friendRequest failed, attempting status update:', delErr);
+                try {
+                    await firebaseDb.collection('friendRequests').doc(requestId).update({
+                        status: accept ? 'accepted' : 'declined',
+                        respondedAt: new Date().toISOString()
+                    });
+                } catch (updErr) {
+                    console.warn('Update friendRequest also failed:', updErr);
+                    requestSyncWarning = 'Friend updated, but request cleanup was blocked by Firestore rules.';
+                }
+            }
         } else {
             const updatedLocal = getLocalFriendRequests().map(r =>
                 r.id === requestId ? { ...r, status: accept ? 'accepted' : 'declined' } : r
@@ -505,12 +524,17 @@ async function handleRespondFriendRequest(requestId, accept) {
         renderMissions();
         renderLeaderboard();
         hideLoadingAnimation();
-        showFriendsAlert(
-            accept
-                ? `${reqObj.fromNickname || reqObj.fromUsername} is now your friend! Partner missions and friends leaderboard updated.`
-                : `Declined friend request from ${reqObj.fromNickname || reqObj.fromUsername}.`,
-            false
-        );
+
+        if (requestSyncWarning) {
+            showFriendsAlert(requestSyncWarning, true);
+        } else {
+            showFriendsAlert(
+                accept
+                    ? `${reqObj.fromNickname || reqObj.fromUsername} is now your friend! Partner missions and friends leaderboard updated.`
+                    : `Declined friend request from ${reqObj.fromNickname || reqObj.fromUsername}.`,
+                false
+            );
+        }
     } catch (err) {
         hideLoadingAnimation();
         console.error("Respond friend request error:", err);

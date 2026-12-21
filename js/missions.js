@@ -1,6 +1,7 @@
 const PENDING_MISSIONS_STORAGE_KEY = 'greenjourney_pending_mission_ids_v1';
 const BASE_LEVEL_UP_XP = 40;
 const LEVEL_UP_XP_STEP = 20;
+const VERIFY_MISSION_ENDPOINT = '/api/verify-mission';
 
 let _pendingMissionsUnsubscribe = null;
 let _lastPendingListenerKey = '';
@@ -462,101 +463,58 @@ async function fileToBase64Data(file) {
     });
 }
 
-function getGeminiApiKey() {
-    const raw = typeof GEMINI_API_KEY !== 'undefined'
-        ? GEMINI_API_KEY
-        : (window.GEMINI_API_KEY || '');
-    return String(raw || '').trim();
-}
+async function postMissionVerification(payload) {
+    const endpoint = (typeof window !== 'undefined' && window.VERIFY_MISSION_ENDPOINT)
+        || VERIFY_MISSION_ENDPOINT;
 
-function getGeminiModel() {
-    const raw = typeof GEMINI_MODEL !== 'undefined'
-        ? GEMINI_MODEL
-        : (window.GEMINI_MODEL || 'gemini-2.5-flash-lite');
-    return String(raw || 'gemini-2.5-flash-lite').trim();
-}
+    const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    });
 
-function parseGeminiJsonResponse(data, fallbackValidReason, fallbackInvalidReason) {
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    const cleaned = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
-    const parsed = JSON.parse(cleaned);
-
-    const isValid = Boolean(parsed.isValid);
-    const rawConf = typeof parsed.confidence === 'number'
-        ? parsed.confidence
-        : Number(parsed.confidence);
-    const confidence = Number.isFinite(rawConf)
-        ? Math.min(1, Math.max(0, rawConf))
-        : (isValid ? 0.85 : 0.2);
-
-    return {
-        isValid,
-        confidence,
-        suspicious: Boolean(parsed.suspicious),
-        reason: parsed.reason || (isValid ? fallbackValidReason : fallbackInvalidReason)
-    };
-}
-
-async function verifyMissionImage(file, mission, partnerName = '') {
-    const apiKey = getGeminiApiKey();
-    if (!apiKey || apiKey === 'GEMINI_API_KEY') {
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
         return {
             isValid: false,
             confidence: 0,
             suspicious: false,
-            reason: 'AI scanner is not configured yet. Add your Gemini API key in js/config.js to verify mission photos.'
+            reason: data.reason || data.error || `AI verification failed (${res.status}).`
         };
     }
 
-    const base64Data = await fileToBase64Data(file);
+    const rawConf = typeof data.confidence === 'number'
+        ? data.confidence
+        : Number(data.confidence);
+    const confidence = Number.isFinite(rawConf)
+        ? Math.min(1, Math.max(0, rawConf))
+        : (data.isValid ? 0.85 : 0.2);
 
-    const modeContext = mission.mode === 'partner'
-        ? `This is a PARTNER mission with friend "${partnerName}".`
-        : 'This is a SOLO mission.';
+    return {
+        isValid: Boolean(data.isValid),
+        confidence,
+        suspicious: Boolean(data.suspicious),
+        reason: data.reason || (data.isValid ? 'Photo matches the mission.' : 'Photo does not match the selected mission.')
+    };
+}
 
-    const model = getGeminiModel();
-    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-    const promptText = `You are a strict sustainability verification AI for GreenJourney.
-Selected mission: "${mission.title}" (Category: "${mission.category}"). ${modeContext}
-Examine the uploaded image carefully:
-1. Does the photo genuinely depict the user doing or showing clear, relevant real-world evidence of THIS specific mission ("${mission.title}")?
-2. Reject photos of screens (phones, monitors, TVs with moire patterns, pixel grids, glare, or device/browser borders), downloaded stock photos/Google images, watermarks, memes, blank/blurry images, or photos that match a different mission instead.
-3. Rate confidence from 0.0 to 1.0, and set "suspicious": true only if it looks like a downloaded/stock image, screenshot, or photo of a screen.
-Reply ONLY in strict JSON without markdown fences: {"isValid": true, "confidence": 0.9, "suspicious": false, "reason": "concise explanation of what is seen and whether it matches the mission"}`;
-
+async function verifyMissionImage(file, mission, partnerName = '') {
     try {
-        const res = await fetch(apiUrl, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'x-goog-api-key': apiKey
+        const base64Data = await fileToBase64Data(file);
+        return await postMissionVerification({
+            mode: 'solo',
+            mission: {
+                id: mission.id,
+                title: mission.title,
+                category: mission.category || '',
+                mode: mission.mode || 'solo'
             },
-            body: JSON.stringify({
-                contents: [{
-                    parts: [
-                        { text: promptText },
-                        { inline_data: { mime_type: file.type || 'image/jpeg', data: base64Data } }
-                    ]
-                }]
-            })
+            partnerName,
+            images: [{
+                mimeType: file.type || 'image/jpeg',
+                base64: base64Data
+            }]
         });
-
-        if (!res.ok) {
-            const errText = await res.text().catch(() => '');
-            return {
-                isValid: false,
-                confidence: 0,
-                suspicious: false,
-                reason: `AI verification failed (${res.status}): ${errText.slice(0, 180) || 'Check API key, referrers, or billing.'}`
-            };
-        }
-
-        const data = await res.json();
-        return parseGeminiJsonResponse(
-            data,
-            'Photo matches the mission.',
-            'Photo does not match the selected mission.'
-        );
     } catch (err) {
         console.error('Gemini verification error:', err);
         return {
@@ -569,74 +527,29 @@ Reply ONLY in strict JSON without markdown fences: {"isValid": true, "confidence
 }
 
 async function verifyPartnerMissionImages(files = [], mission, partnerName = '', proofMode = '1_photo') {
-    const apiKey = getGeminiApiKey();
-    if (!apiKey || apiKey === 'GEMINI_API_KEY') {
-        return {
-            isValid: false,
-            confidence: 0,
-            suspicious: false,
-            reason: 'AI scanner is not configured yet. Add your Gemini API key in js/config.js to verify mission photos.'
-        };
-    }
-
-    const parts = [];
-    for (let i = 0; i < files.length; i++) {
-        const f = files[i];
-        const b64 = await fileToBase64Data(f);
-        parts.push({ text: `Image ${i + 1}:` });
-        parts.push({ inline_data: { mime_type: f.type || 'image/jpeg', data: b64 } });
-    }
-
-    const modeInstructions = proofMode === '2_photos'
-        ? `Proof mode: TWO SEPARATE SELFIES (Image 1 = current user's selfie, Image 2 = partner "${partnerName}"'s selfie).
-Check BOTH images:
-1. Does Image 1 show a real selfie containing a person's face AND clear real-world evidence of "${mission.title}" (${mission.category})?
-2. Does Image 2 show a real selfie containing a person's face AND clear real-world evidence of "${mission.title}" (${mission.category})?
-3. Reject if either image is missing a person/selfie, lacks clear evidence of "${mission.title}", or looks like a photo of a screen, downloaded stock/Google image, meme, or blurry/unrelated shot.`
-        : `Proof mode: ONE SHARED SELFIE with partner "${partnerName}".
-Check Image 1:
-1. Does the photo clearly show TWO distinct people's faces together in a selfie?
-2. Are both people clearly participating/posing with real-world evidence of "${mission.title}" (${mission.category}) visible in the photo (for example, holding collected litter/trash bags, reusable bags, or plant-based meal)?
-3. Reject if fewer than two faces are visible, if there is no clear evidence of "${mission.title}", or if it looks like a photo of a screen, downloaded stock/Google image, meme, or blurry/unrelated shot.`;
-
-    const model = getGeminiModel();
-    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-    const promptText = `You are a strict sustainability verification AI for GreenJourney.
-Selected PARTNER mission: "${mission.title}" (Category: "${mission.category}").
-${modeInstructions}
-Rate confidence from 0.0 to 1.0, and set "suspicious": true if any image looks like a downloaded/stock image, screenshot, or photo of a screen.
-Reply ONLY in strict JSON without markdown fences: {"isValid": true, "confidence": 0.9, "suspicious": false, "reason": "concise explanation of faces and mission evidence seen"}`;
-
     try {
-        const res = await fetch(apiUrl, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'x-goog-api-key': apiKey
-            },
-            body: JSON.stringify({
-                contents: [{
-                    parts: [{ text: promptText }, ...parts]
-                }]
-            })
-        });
-
-        if (!res.ok) {
-            const errText = await res.text().catch(() => '');
-            return {
-                isValid: false,
-                confidence: 0,
-                suspicious: false,
-                reason: `AI verification failed (${res.status}): ${errText.slice(0, 180) || 'Check API key, referrers, or billing.'}`
-            };
+        const images = [];
+        for (let i = 0; i < files.length; i++) {
+            const f = files[i];
+            const b64 = await fileToBase64Data(f);
+            images.push({
+                mimeType: f.type || 'image/jpeg',
+                base64: b64
+            });
         }
 
-        const data = await res.json();
-        return parseGeminiJsonResponse(
-            data,
-            'Partner selfie proof matches the mission.',
-            'Partner selfie proof does not meet mission requirements.'
-        );
+        return await postMissionVerification({
+            mode: 'partner',
+            mission: {
+                id: mission.id,
+                title: mission.title,
+                category: mission.category || '',
+                mode: mission.mode || 'partner'
+            },
+            partnerName,
+            proofMode,
+            images
+        });
     } catch (err) {
         console.error('Partner Gemini verification error:', err);
         return {

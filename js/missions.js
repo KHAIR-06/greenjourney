@@ -498,9 +498,19 @@ async function postMissionVerification(payload) {
     };
 }
 
+async function fileToCompressedGeminiPayload(file, maxWidth = 1024, quality = 0.72) {
+    const dataUrl = await compressImageForFirestore(file, maxWidth, quality);
+    const [meta, base64 = ''] = String(dataUrl || '').split(',');
+    const mimeMatch = meta && meta.match(/data:([^;]+);base64/);
+    return {
+        mimeType: (mimeMatch && mimeMatch[1]) || 'image/jpeg',
+        base64
+    };
+}
+
 async function verifyMissionImage(file, mission, partnerName = '') {
     try {
-        const base64Data = await fileToBase64Data(file);
+        const compressedImage = await fileToCompressedGeminiPayload(file, 1024, 0.72);
         return await postMissionVerification({
             mode: 'solo',
             mission: {
@@ -510,10 +520,7 @@ async function verifyMissionImage(file, mission, partnerName = '') {
                 mode: mission.mode || 'solo'
             },
             partnerName,
-            images: [{
-                mimeType: file.type || 'image/jpeg',
-                base64: base64Data
-            }]
+            images: [compressedImage]
         });
     } catch (err) {
         console.error('Gemini verification error:', err);
